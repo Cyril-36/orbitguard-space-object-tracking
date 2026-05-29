@@ -5,12 +5,16 @@ description = "ETL scheduler worker for OrbitGuard"
 requires-python = ">=3.11"
 dependencies = [
     "orbitguard-data-pipeline",
+    "orbitguard-orbit-engine",
+    "orbitguard-ml-pipeline",
     "orbitguard-shared",
     "apscheduler>=3.10",
 ]
 
 [tool.uv.sources]
 orbitguard-data-pipeline = { workspace = true }
+orbitguard-orbit-engine = { workspace = true }
+orbitguard-ml-pipeline = { workspace = true }
 orbitguard-shared = { workspace = true }
 
 [build-system]

@@ -2,16 +2,25 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from data_pipeline.sources.celestrak import fetch_active_satellites
 from data_pipeline.sources.noaa import fetch_kp_index, kp_row_to_weather
-from data_pipeline.transforms.tle_transform import tle_to_db_record, tle_to_space_object
+from data_pipeline.transforms.tle_transform import (
+    db_record_to_tle,
+    tle_to_db_record,
+    tle_to_space_object,
+)
+from ml_pipeline.scoring.rule_based import compute_rule_based_risk
+from orbit_engine.conjunction import screen_pairwise
+from orbit_engine.models import ConjunctionEvent, PropagationWindow, TLERecord
+from shared.constants import ObjectType
 from shared.database.engine import create_db_and_tables, get_engine
-from shared.database.models import SpaceObject, SpaceWeather, TLERecordDB
-from sqlmodel import Session, select
+from shared.database.models import ConjunctionDB, SpaceObject, SpaceWeather, TLERecordDB
+from sqlalchemy.engine import Engine
+from sqlmodel import Session, col, select
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logger = logging.getLogger("orbitguard.worker")
@@ -73,6 +82,127 @@ async def fetch_and_store_weather() -> None:
         logger.info(f"Stored {stored} new weather records")
 
 
+def _load_candidate_tles(session: Session, limit: int) -> list[TLERecord]:
+    """Return the newest TLE per object, up to limit objects, freshest first."""
+    rows = session.exec(select(TLERecordDB).order_by(col(TLERecordDB.epoch).desc())).all()
+    seen: set[int] = set()
+    out: list[TLERecord] = []
+
+    for row in rows:
+        if row.norad_id in seen:
+            continue
+        seen.add(row.norad_id)
+        out.append(db_record_to_tle(row))
+        if len(out) >= limit:
+            break
+
+    return out
+
+
+def _object_type(session: Session, norad_id: int) -> ObjectType:
+    obj = session.get(SpaceObject, norad_id)
+    return obj.object_type if obj is not None else ObjectType.UNKNOWN
+
+
+def _conjunction_exists(
+    session: Session,
+    event: ConjunctionEvent,
+    tolerance_seconds: float = 60.0,
+) -> bool:
+    """Deduplicate by ordered object pair and a TCA tolerance window."""
+    event_tca = event.tca.replace(tzinfo=None)
+    rows = session.exec(
+        select(ConjunctionDB)
+        .where(ConjunctionDB.primary_norad_id == event.primary_norad_id)
+        .where(ConjunctionDB.secondary_norad_id == event.secondary_norad_id)
+    ).all()
+
+    for row in rows:
+        row_tca = row.tca.replace(tzinfo=None) if row.tca.tzinfo else row.tca
+        if abs((row_tca - event_tca).total_seconds()) <= tolerance_seconds:
+            return True
+
+    return False
+
+
+def compute_and_store_conjunctions(
+    *,
+    engine: Engine | None = None,
+    candidate_limit: int = 80,
+    window_hours: float = 24.0,
+    threshold_km: float = 10.0,
+    reference_time: datetime | None = None,
+) -> int:
+    """Screen recent catalog TLEs, score events, and store new conjunctions."""
+    logger.info("Starting conjunction screening job")
+    engine = engine or get_engine()
+    now = reference_time or datetime.now(UTC)
+
+    with Session(engine) as session:
+        tles = _load_candidate_tles(session, candidate_limit)
+        if len(tles) < 2:
+            logger.info("Fewer than 2 catalog objects available; skipping screening")
+            return 0
+
+        newest_epoch = max(tle.epoch for tle in tles)
+        window = PropagationWindow(
+            start=newest_epoch,
+            end=newest_epoch + timedelta(hours=window_hours),
+            step_seconds=300,
+        )
+
+        stored = 0
+        for i, primary in enumerate(tles):
+            secondaries = tles[i + 1 :]
+            if not secondaries:
+                continue
+
+            try:
+                events = screen_pairwise(
+                    primary=primary,
+                    secondaries=secondaries,
+                    window=window,
+                    threshold_km=threshold_km,
+                )
+            except Exception:
+                logger.exception("Screening failed for %s", primary.norad_id)
+                continue
+
+            for event in events:
+                if _conjunction_exists(session, event):
+                    continue
+
+                hours_to_tca = (event.tca - now).total_seconds() / 3600.0
+                score = compute_rule_based_risk(
+                    miss_distance_km=event.miss_distance_km,
+                    relative_velocity_km_s=event.relative_velocity_km_s,
+                    primary_object_type=_object_type(session, event.primary_norad_id),
+                    secondary_object_type=_object_type(session, event.secondary_norad_id),
+                    primary_altitude_km=event.primary_position.altitude_km,
+                    secondary_altitude_km=event.secondary_position.altitude_km,
+                    primary_bstar=event.primary_position.bstar,
+                    secondary_bstar=event.secondary_position.bstar,
+                    hours_to_tca=hours_to_tca,
+                )
+                session.add(
+                    ConjunctionDB(
+                        primary_norad_id=event.primary_norad_id,
+                        secondary_norad_id=event.secondary_norad_id,
+                        tca=event.tca,
+                        miss_distance_km=event.miss_distance_km,
+                        relative_velocity_km_s=event.relative_velocity_km_s,
+                        risk_score=score.score,
+                        risk_level=score.risk_level,
+                        source="computed",
+                    )
+                )
+                stored += 1
+
+        session.commit()
+        logger.info("Stored %s new conjunctions", stored)
+        return stored
+
+
 def main() -> None:
     """Run the ETL scheduler."""
     create_db_and_tables()
@@ -81,6 +211,12 @@ def main() -> None:
 
     scheduler.add_job(fetch_and_store_tles, "interval", hours=8, id="fetch_tles")
     scheduler.add_job(fetch_and_store_weather, "interval", hours=3, id="fetch_weather")
+    scheduler.add_job(
+        compute_and_store_conjunctions,
+        "interval",
+        hours=12,
+        id="compute_conjunctions",
+    )
 
     # Run once immediately on startup
     scheduler.add_job(fetch_and_store_tles, id="fetch_tles_startup")

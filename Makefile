@@ -1,4 +1,4 @@
-.PHONY: install dev-api dev-worker test test-all lint format db-migrate
+.PHONY: install dev-api dev-worker test test-all lint format db-migrate seed compute-conjunctions
 
 install:
 	uv sync --all-packages
@@ -35,3 +35,10 @@ fetch-tle:
 
 fetch-weather:
 	uv run python -c "import asyncio; from worker.main import fetch_and_store_weather; asyncio.run(fetch_and_store_weather())"
+
+compute-conjunctions:
+	uv run python -c "from worker.main import compute_and_store_conjunctions; print('stored', compute_and_store_conjunctions())"
+
+seed:
+	uv run python -c "import asyncio; from worker.main import fetch_and_store_tles; asyncio.run(fetch_and_store_tles())"
+	uv run python -c "from worker.main import compute_and_store_conjunctions; print('stored', compute_and_store_conjunctions())"

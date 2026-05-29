@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import UTC
+
 import numpy as np
 from orbit_engine.models import TLERecord
 from shared.constants import EARTH_RADIUS_KM as _RE
@@ -42,4 +44,23 @@ def tle_to_db_record(tle: TLERecord) -> TLERecordDB:
         bstar=tle.bstar,
         tle_line1=tle.line1,
         tle_line2=tle.line2,
+    )
+
+
+def db_record_to_tle(record: TLERecordDB) -> TLERecord:
+    """Convert a stored TLERecordDB back into a pure-physics TLERecord."""
+    epoch = record.epoch if record.epoch.tzinfo else record.epoch.replace(tzinfo=UTC)
+    return TLERecord(
+        norad_id=record.norad_id,
+        name="",
+        line1=record.tle_line1,
+        line2=record.tle_line2,
+        epoch=epoch,
+        mean_motion=record.mean_motion,
+        eccentricity=record.eccentricity,
+        inclination=record.inclination,
+        raan=record.raan,
+        arg_perigee=record.arg_perigee,
+        mean_anomaly=record.mean_anomaly,
+        bstar=record.bstar,
     )
