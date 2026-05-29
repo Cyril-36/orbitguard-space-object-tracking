@@ -84,7 +84,7 @@ export function SatelliteCatalog({ nav }: SatelliteCatalogProps) {
           <div className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
             <span className="eyebrow">Type</span>
             <select className="selectx" value={type} onChange={e => { setType(e.target.value); setPage(0); }}>
-              {['ALL', 'Payload', 'Rocket Body', 'Debris'].map(o => <option key={o}>{o}</option>)}
+              {['ALL', 'Payload', 'Rocket Body', 'Debris', 'Unknown'].map(o => <option key={o}>{o}</option>)}
             </select>
           </div>
         </div>

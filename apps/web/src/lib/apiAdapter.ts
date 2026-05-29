@@ -21,9 +21,7 @@ import type {
 
 type SatellitePage = PaginatedResponse<Satellite>
 type ConjunctionPage = PaginatedResponse<ApiConjunction>
-type DisplayObjectType = SpaceObject['type'] | 'Unknown'
-
-const TYPE_LABELS: Record<string, DisplayObjectType> = {
+const TYPE_LABELS: Record<string, SpaceObject['type']> = {
   PAYLOAD: 'Payload',
   ROCKET_BODY: 'Rocket Body',
   DEBRIS: 'Debris',
@@ -52,7 +50,7 @@ function objectFromSatellite(satellite: Satellite, index: number, position?: Pos
     id: satellite.norad_id,
     norad: satellite.norad_id,
     name: satellite.name,
-    type: type as SpaceObject['type'],
+    type,
     orbit: satellite.orbit_class,
     country: satellite.country || fallback.country,
     operator: fallback.operator,
@@ -80,7 +78,7 @@ function objectFromConjunctionParticipant(noradId: number, name: string): SpaceO
     id: noradId,
     norad: noradId,
     name,
-    type: 'Unknown' as SpaceObject['type'],
+    type: 'Unknown',
   }
 }
 
@@ -177,9 +175,8 @@ function orbitBreakdownFrom(
   return Array.from(counts, ([orbit, count]) => ({ orbit, count }))
 }
 
-function conjTrendFrom(conjunctions: UIConjunction[]): ConjTrendPoint[] {
-  if (conjunctions.length === 0) return OG.conjTrend
-
+function conjTrendFrom(conjunctions: UIConjunction[], useFallbackTrend: boolean): ConjTrendPoint[] {
+  if (conjunctions.length === 0 && useFallbackTrend) return OG.conjTrend
   return Array.from({ length: 30 }, (_, day) => {
     const dayStart = Date.now() + (day - 14) * 86_400_000
     const dayEnd = dayStart + 86_400_000
@@ -224,6 +221,7 @@ export function buildOrbitGuardData(input: BuildOrbitGuardDataInput): OGData {
     return object
   }
 
+  const hasConjunctionResponse = input.conjunctions !== null
   const apiConjunctions = (input.conjunctions?.items ?? [])
     .map(row => conjunctionFromApi(
       row,
@@ -231,7 +229,7 @@ export function buildOrbitGuardData(input: BuildOrbitGuardDataInput): OGData {
       getParticipant(row.secondary_norad_id, row.secondary_name),
     ))
     .sort((left, right) => right.score - left.score)
-  const displayedConjunctions = apiConjunctions.length > 0 ? apiConjunctions : OG.conjunctions
+  const displayedConjunctions = hasConjunctionResponse ? apiConjunctions : OG.conjunctions
 
   const counts = countsFrom(input.satelliteSummary, objects, displayedConjunctions)
   const total = counts.tracked || objects.length
@@ -245,7 +243,7 @@ export function buildOrbitGuardData(input: BuildOrbitGuardDataInput): OGData {
     counts,
     riskDist: riskDistFrom(objects, total),
     orbitBreakdown: orbitBreakdownFrom(input.satelliteSummary, objects),
-    conjTrend: conjTrendFrom(displayedConjunctions),
+    conjTrend: conjTrendFrom(displayedConjunctions, !hasConjunctionResponse),
     riskLevel,
   }
 }

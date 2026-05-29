@@ -256,7 +256,7 @@ export function Globe(props: GlobeProps) {
         for (let i = 0; i < pool.length && shown < maxN; i++) {
           const o = pool[i];
           if (!classes[o.orbit]) continue;
-          if (!showDebris && o.type === 'Debris') continue;
+          if (!showDebris && (o.type === 'Debris' || o.type === 'Unknown')) continue;
           shown++;
           const ph = o.phase + tRef.current * o.speed * 0.6;
           const hi = highlightIds.includes(o.ref.id);
@@ -298,6 +298,7 @@ export function Globe(props: GlobeProps) {
           let col: string, size: number;
           if (hi) { col = 'rgba(232,116,59,1)'; size = 2.6; }
           else if (o.type === 'Debris') { col = 'rgba(140,155,175,0.8)'; size = 1.3; }
+          else if (o.type === 'Unknown') { col = 'rgba(160,170,185,0.65)'; size = 1.2; }
           else if (o.risk > 0.6) { col = 'rgba(232,116,59,0.9)'; size = 2.1; }
           else { col = 'rgba(120,210,240,0.95)'; size = 1.9; }
           ctx.globalAlpha = occluded ? 0.22 : 1;

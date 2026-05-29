@@ -34,7 +34,8 @@ interface TypeTagProps {
 
 export function TypeTag({ type }: TypeTagProps) {
   const cls = type === 'Payload' ? 'payload' : type === 'Debris' ? 'debris' : '';
-  const short = type === 'Rocket Body' ? 'R/B' : type === 'Payload' ? 'PAY' : 'DEB';
+  const short =
+    type === 'Rocket Body' ? 'R/B' : type === 'Payload' ? 'PAY' : type === 'Debris' ? 'DEB' : 'UNK';
   return (
     <span className={'tag ' + cls} title={type}>
       {short}

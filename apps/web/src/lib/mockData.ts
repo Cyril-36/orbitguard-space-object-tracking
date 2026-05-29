@@ -6,7 +6,7 @@ export interface SpaceObject {
   id: number;
   norad: number;
   name: string;
-  type: 'Payload' | 'Rocket Body' | 'Debris';
+  type: 'Payload' | 'Rocket Body' | 'Debris' | 'Unknown';
   orbit: 'LEO' | 'MEO' | 'GEO' | 'HEO' | 'SSO';
   country: string;
   operator: string;
