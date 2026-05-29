@@ -1,0 +1,91 @@
+import pytest
+from datetime import datetime, timedelta, timezone
+
+from orbit_engine.models import TLERecord, PositionResult, PropagationWindow
+from orbit_engine.tle_parser import parse_tle
+from orbit_engine.propagator import propagate_single, propagate_window, propagate_batch
+from orbit_engine.exceptions import PropagationValidityError
+
+from tests.conftest import ISS_TLE_NAME, ISS_TLE_LINE1, ISS_TLE_LINE2
+
+
+@pytest.fixture
+def iss_tle() -> TLERecord:
+    return parse_tle(ISS_TLE_NAME, ISS_TLE_LINE1, ISS_TLE_LINE2)
+
+
+class TestPropagateSingle:
+    def test_returns_position_result(self, iss_tle: TLERecord):
+        at = iss_tle.epoch + timedelta(hours=1)
+        result = propagate_single(iss_tle, at)
+        assert isinstance(result, PositionResult)
+        assert result.norad_id == 25544
+
+    def test_iss_altitude_in_range(self, iss_tle: TLERecord):
+        at = iss_tle.epoch + timedelta(hours=1)
+        result = propagate_single(iss_tle, at)
+        assert 350.0 < result.altitude_km < 450.0
+
+    def test_iss_latitude_in_range(self, iss_tle: TLERecord):
+        at = iss_tle.epoch + timedelta(hours=1)
+        result = propagate_single(iss_tle, at)
+        # ISS inclination ~51.6 deg, latitude bounded by inclination
+        assert -52.0 < result.latitude_deg < 52.0
+
+    def test_carries_bstar(self, iss_tle: TLERecord):
+        at = iss_tle.epoch + timedelta(hours=1)
+        result = propagate_single(iss_tle, at)
+        assert result.bstar == iss_tle.bstar
+
+    def test_propagation_too_far_raises_error(self, iss_tle: TLERecord):
+        far_future = iss_tle.epoch + timedelta(days=30)
+        with pytest.raises(PropagationValidityError) as exc_info:
+            propagate_single(iss_tle, far_future, max_propagation_hours=72)
+        assert exc_info.value.norad_id == 25544
+
+    def test_at_epoch_gives_valid_position(self, iss_tle: TLERecord):
+        result = propagate_single(iss_tle, iss_tle.epoch)
+        assert result.altitude_km > 0
+
+    def test_requires_utc_aware(self, iss_tle: TLERecord):
+        naive = datetime(2024, 1, 1, 13, 0, 0)
+        with pytest.raises((ValueError, TypeError)):
+            propagate_single(iss_tle, naive)
+
+
+class TestPropagateWindow:
+    def test_returns_list_of_positions(self, iss_tle: TLERecord):
+        window = PropagationWindow(
+            start=iss_tle.epoch,
+            end=iss_tle.epoch + timedelta(minutes=10),
+            step_seconds=60,
+        )
+        results = propagate_window(iss_tle, window)
+        assert isinstance(results, list)
+        # 10 minutes / 60s step = 11 points (inclusive endpoints)
+        assert len(results) == 11
+        assert all(isinstance(r, PositionResult) for r in results)
+
+    def test_timestamps_are_monotonic(self, iss_tle: TLERecord):
+        window = PropagationWindow(
+            start=iss_tle.epoch,
+            end=iss_tle.epoch + timedelta(minutes=5),
+            step_seconds=60,
+        )
+        results = propagate_window(iss_tle, window)
+        timestamps = [r.timestamp for r in results]
+        for i in range(1, len(timestamps)):
+            assert timestamps[i] > timestamps[i - 1]
+
+
+class TestPropagateBatch:
+    def test_batch_single_satellite(self, iss_tle: TLERecord):
+        at = iss_tle.epoch + timedelta(hours=1)
+        results = propagate_batch([iss_tle], at)
+        assert len(results) == 1
+        assert results[0].norad_id == 25544
+
+    def test_batch_empty_list(self):
+        at = datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+        results = propagate_batch([], at)
+        assert results == []

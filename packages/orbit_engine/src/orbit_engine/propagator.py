@@ -1,0 +1,138 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from sgp4.api import WGS72, Satrec, jday
+
+from orbit_engine.coordinates import itrs_to_lla, teme_to_itrs
+from orbit_engine.exceptions import OrbitDecayedError, PropagationValidityError
+from orbit_engine.models import PositionResult, PropagationWindow, TLERecord
+
+
+def _ensure_utc(ts: datetime) -> None:
+    if ts.tzinfo is None:
+        raise ValueError(f"datetime must be UTC-aware, got naive: {ts}")
+
+
+def _tle_to_satrec(tle: TLERecord) -> Satrec:
+    """Create an sgp4 Satrec object from TLERecord."""
+    return Satrec.twoline2rv(tle.line1, tle.line2, WGS72)
+
+
+def _propagate_sgp4(
+    satrec: Satrec, timestamp: datetime
+) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+    """Run SGP4 and return (position_km, velocity_km_s) in TEME.
+
+    Raises OrbitDecayedError if SGP4 returns non-zero error code.
+    """
+    jd, fr = jday(
+        timestamp.year, timestamp.month, timestamp.day,
+        timestamp.hour, timestamp.minute, timestamp.second + timestamp.microsecond / 1e6,
+    )
+    error_code, position, velocity = satrec.sgp4(jd, fr)
+
+    if error_code != 0:
+        norad_id = int(satrec.satnum)
+        raise OrbitDecayedError(norad_id=norad_id, error_code=error_code)
+
+    return (position[0], position[1], position[2]), (velocity[0], velocity[1], velocity[2])
+
+
+def propagate_single(
+    tle: TLERecord,
+    at: datetime,
+    max_propagation_hours: float = 168.0,
+) -> PositionResult:
+    """Propagate one satellite to one timestamp.
+
+    Raises:
+        PropagationValidityError: if TLE is too old for the requested time
+        OrbitDecayedError: if SGP4 returns non-zero error code
+        ValueError: if datetime is not UTC-aware
+    """
+    _ensure_utc(at)
+
+    tle_age_hours = abs((at - tle.epoch).total_seconds()) / 3600
+    if tle_age_hours > max_propagation_hours:
+        raise PropagationValidityError(
+            norad_id=tle.norad_id,
+            tle_age_hours=tle_age_hours,
+            max_hours=max_propagation_hours,
+        )
+
+    satrec = _tle_to_satrec(tle)
+    teme_pos, teme_vel = _propagate_sgp4(satrec, at)
+
+    itrs_pos = teme_to_itrs(teme_pos, at)
+    lat, lon, alt = itrs_to_lla(itrs_pos)
+
+    return PositionResult(
+        norad_id=tle.norad_id,
+        timestamp=at,
+        teme_position_km=teme_pos,
+        teme_velocity_km_s=teme_vel,
+        itrs_position_km=itrs_pos,
+        latitude_deg=lat,
+        longitude_deg=lon,
+        altitude_km=alt,
+        bstar=tle.bstar,
+    )
+
+
+def propagate_window(
+    tle: TLERecord,
+    window: PropagationWindow,
+    max_propagation_hours: float = 168.0,
+) -> list[PositionResult]:
+    """Propagate one satellite across a time window (inclusive of start and end)."""
+    _ensure_utc(window.start)
+    _ensure_utc(window.end)
+
+    satrec = _tle_to_satrec(tle)
+    results: list[PositionResult] = []
+    current = window.start
+
+    while current <= window.end:
+        tle_age_hours = abs((current - tle.epoch).total_seconds()) / 3600
+        if tle_age_hours > max_propagation_hours:
+            raise PropagationValidityError(
+                norad_id=tle.norad_id,
+                tle_age_hours=tle_age_hours,
+                max_hours=max_propagation_hours,
+            )
+
+        teme_pos, teme_vel = _propagate_sgp4(satrec, current)
+        itrs_pos = teme_to_itrs(teme_pos, current)
+        lat, lon, alt = itrs_to_lla(itrs_pos)
+
+        results.append(
+            PositionResult(
+                norad_id=tle.norad_id,
+                timestamp=current,
+                teme_position_km=teme_pos,
+                teme_velocity_km_s=teme_vel,
+                itrs_position_km=itrs_pos,
+                latitude_deg=lat,
+                longitude_deg=lon,
+                altitude_km=alt,
+                bstar=tle.bstar,
+            )
+        )
+        current += timedelta(seconds=window.step_seconds)
+
+    return results
+
+
+def propagate_batch(
+    tles: list[TLERecord],
+    at: datetime,
+    max_propagation_hours: float = 168.0,
+) -> list[PositionResult]:
+    """Propagate many satellites to one timestamp (fleet snapshot).
+
+    For heavy batches (>1000 objects), the caller should use
+    ProcessPoolExecutor to parallelize across CPU cores.
+    """
+    _ensure_utc(at)
+    return [propagate_single(tle, at, max_propagation_hours) for tle in tles]
