@@ -6,9 +6,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.config import settings
+from api.routes.conjunctions import router as conjunctions_router
 from api.routes.health import router as health_router
 from api.routes.orbits import router as orbits_router
 from api.routes.satellites import router as satellites_router
+from api.routes.weather import router as weather_router
 from shared.database.engine import create_db_and_tables
 
 
@@ -36,3 +38,5 @@ app.add_middleware(
 app.include_router(health_router)
 app.include_router(satellites_router)
 app.include_router(orbits_router)
+app.include_router(conjunctions_router)
+app.include_router(weather_router)
