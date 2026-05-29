@@ -21,12 +21,13 @@ import type {
 
 type SatellitePage = PaginatedResponse<Satellite>
 type ConjunctionPage = PaginatedResponse<ApiConjunction>
+type DisplayObjectType = SpaceObject['type'] | 'Unknown'
 
-const TYPE_LABELS: Record<string, SpaceObject['type']> = {
+const TYPE_LABELS: Record<string, DisplayObjectType> = {
   PAYLOAD: 'Payload',
   ROCKET_BODY: 'Rocket Body',
   DEBRIS: 'Debris',
-  UNKNOWN: 'Payload',
+  UNKNOWN: 'Unknown',
 }
 
 function riskLevel(score: number): RiskLevel {
@@ -45,12 +46,13 @@ function numberFromDate(value: string | null | undefined, fallback: number): num
 function objectFromSatellite(satellite: Satellite, index: number, position?: Position): SpaceObject {
   const fallback = OG.objects[index % OG.objects.length]
   const riskSeed = ((satellite.norad_id * 9301 + 49297) % 233280) / 233280
+  const type = TYPE_LABELS[satellite.object_type] ?? 'Unknown'
 
   return {
     id: satellite.norad_id,
     norad: satellite.norad_id,
     name: satellite.name,
-    type: TYPE_LABELS[satellite.object_type] ?? 'Payload',
+    type: type as SpaceObject['type'],
     orbit: satellite.orbit_class,
     country: satellite.country || fallback.country,
     operator: fallback.operator,
@@ -63,6 +65,22 @@ function objectFromSatellite(satellite: Satellite, index: number, position?: Pos
     anomaly: false,
     launched: satellite.launch_date ? Number(satellite.launch_date.slice(0, 4)) : fallback.launched,
     epoch: numberFromDate(satellite.latest_tle_epoch, fallback.epoch),
+  }
+}
+
+function fallbackObjectIndex(noradId: number): number {
+  return Math.abs(noradId) % OG.objects.length
+}
+
+function objectFromConjunctionParticipant(noradId: number, name: string): SpaceObject {
+  const fallback = OG.objects[fallbackObjectIndex(noradId)]
+
+  return {
+    ...fallback,
+    id: noradId,
+    norad: noradId,
+    name,
+    type: 'Unknown' as SpaceObject['type'],
   }
 }
 
@@ -86,12 +104,9 @@ function weatherFromApi(current: Weather | null, history: Weather[]): UISpaceWea
 
 function conjunctionFromApi(
   conjunction: ApiConjunction,
-  objectsByNorad: Map<number, SpaceObject>,
-): UIConjunction | null {
-  const primary = objectsByNorad.get(conjunction.primary_norad_id)
-  const secondary = objectsByNorad.get(conjunction.secondary_norad_id)
-  if (!primary || !secondary) return null
-
+  primary: SpaceObject,
+  secondary: SpaceObject,
+): UIConjunction {
   return {
     id: `CONJ-${conjunction.id}`,
     primary,
@@ -194,28 +209,43 @@ export function buildOrbitGuardData(input: BuildOrbitGuardDataInput): OGData {
   if (!input.satellites || input.satellites.items.length === 0) return OG
 
   const positionsByNorad = new Map((input.positions ?? []).map(position => [position.norad_id, position]))
-  const objects = input.satellites.items.map((satellite, index) =>
+  const objects: SpaceObject[] = input.satellites.items.map((satellite, index) =>
     objectFromSatellite(satellite, index, positionsByNorad.get(satellite.norad_id)),
   )
   const objectsByNorad = new Map(objects.map(object => [object.norad, object]))
-  const conjunctions = (input.conjunctions?.items ?? [])
-    .map(row => conjunctionFromApi(row, objectsByNorad))
-    .filter((row): row is UIConjunction => row !== null)
-    .sort((left, right) => right.score - left.score)
 
-  const counts = countsFrom(input.satelliteSummary, objects, conjunctions)
+  const getParticipant = (noradId: number, name: string): SpaceObject => {
+    const existing = objectsByNorad.get(noradId)
+    if (existing) return existing
+
+    const object = objectFromConjunctionParticipant(noradId, name)
+    objectsByNorad.set(noradId, object)
+    objects.push(object)
+    return object
+  }
+
+  const apiConjunctions = (input.conjunctions?.items ?? [])
+    .map(row => conjunctionFromApi(
+      row,
+      getParticipant(row.primary_norad_id, row.primary_name),
+      getParticipant(row.secondary_norad_id, row.secondary_name),
+    ))
+    .sort((left, right) => right.score - left.score)
+  const displayedConjunctions = apiConjunctions.length > 0 ? apiConjunctions : OG.conjunctions
+
+  const counts = countsFrom(input.satelliteSummary, objects, displayedConjunctions)
   const total = counts.tracked || objects.length
 
   return {
     ...OG,
     TOTAL: total,
     objects,
-    conjunctions: conjunctions.length > 0 ? conjunctions : OG.conjunctions,
+    conjunctions: displayedConjunctions,
     spaceWeather: weatherFromApi(input.currentWeather, input.weatherHistory),
     counts,
     riskDist: riskDistFrom(objects, total),
     orbitBreakdown: orbitBreakdownFrom(input.satelliteSummary, objects),
-    conjTrend: conjTrendFrom(conjunctions),
+    conjTrend: conjTrendFrom(displayedConjunctions),
     riskLevel,
   }
 }
