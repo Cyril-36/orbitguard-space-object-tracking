@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import numpy as np
-from sqlmodel import Session, col, select
-
 from orbit_engine.models import PropagationWindow
 from orbit_engine.propagator import propagate_single, propagate_window
 from orbit_engine.tle_parser import parse_tle
 from shared.database.models import SpaceObject, TLERecordDB
-from shared.schemas.orbits import PositionResponse, TrajectoryResponse, TrajectoryPoint
+from shared.schemas.orbits import PositionResponse, TrajectoryPoint, TrajectoryResponse
+from sqlmodel import Session, col, select
 
 
 def _get_latest_tle(session: Session, norad_id: int) -> TLERecordDB | None:
@@ -30,7 +29,7 @@ def get_position(
 ) -> PositionResponse:
     """Get satellite position at a specific time (default: now)."""
     if at is None:
-        at = datetime.now(timezone.utc)
+        at = datetime.now(UTC)
 
     obj = session.get(SpaceObject, norad_id)
     if obj is None:

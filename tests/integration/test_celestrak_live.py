@@ -2,10 +2,11 @@
 
 Run manually: uv run pytest tests/integration/test_celestrak_live.py -v -m live
 """
-import pytest
-import httpx
+
 from datetime import timedelta
 
+import httpx
+import pytest
 from data_pipeline.sources.celestrak import fetch_active_satellites
 from orbit_engine.propagator import propagate_single
 
@@ -28,4 +29,7 @@ async def test_fetch_and_propagate_real_satellites():
     assert -180.0 <= result.longitude_deg <= 180.0
 
     print(f"Successfully propagated {tle.name} (NORAD {tle.norad_id})")
-    print(f"  Position: {result.latitude_deg:.2f} lat, {result.longitude_deg:.2f} lon, {result.altitude_km:.1f} km alt")
+    lat = result.latitude_deg
+    lon = result.longitude_deg
+    alt = result.altitude_km
+    print(f"  Position: {lat:.2f} lat, {lon:.2f} lon, {alt:.1f} km alt")

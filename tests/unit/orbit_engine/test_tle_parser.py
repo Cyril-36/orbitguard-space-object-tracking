@@ -1,10 +1,10 @@
+from datetime import UTC
+
 import pytest
-from datetime import timezone
-
-from orbit_engine.tle_parser import parse_tle, parse_tle_file, validate_tle
 from orbit_engine.models import TLERecord
+from orbit_engine.tle_parser import parse_tle, parse_tle_file, validate_tle
 
-from tests.conftest import ISS_TLE_NAME, ISS_TLE_LINE1, ISS_TLE_LINE2
+from tests.conftest import ISS_TLE_LINE1, ISS_TLE_LINE2, ISS_TLE_NAME
 
 
 class TestValidateTLE:
@@ -35,7 +35,7 @@ class TestParseTLE:
         assert tle.inclination == pytest.approx(51.6416, abs=0.01)
         assert tle.eccentricity == pytest.approx(0.0006703, abs=1e-7)
         assert tle.mean_motion == pytest.approx(15.72125391, abs=0.001)
-        assert tle.epoch.tzinfo == timezone.utc
+        assert tle.epoch.tzinfo == UTC
         assert tle.epoch.year == 2008
 
     def test_parse_extracts_bstar(self):

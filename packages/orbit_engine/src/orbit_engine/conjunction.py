@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 from scipy.optimize import minimize_scalar
@@ -41,9 +41,7 @@ def altitude_filter(
 
     if p_perigee - margin_km > s_apogee + margin_km:
         return False
-    if s_perigee - margin_km > p_apogee + margin_km:
-        return False
-    return True
+    return not s_perigee - margin_km > p_apogee + margin_km
 
 
 def _distance_at_time(
@@ -76,11 +74,11 @@ def find_tca(
     t1 = t_end.timestamp()
 
     def distance_func(t_epoch: float) -> float:
-        t = datetime.fromtimestamp(t_epoch, tz=timezone.utc)
+        t = datetime.fromtimestamp(t_epoch, tz=UTC)
         return _distance_at_time(primary_tle, secondary_tle, t)
 
     result = minimize_scalar(distance_func, bounds=(t0, t1), method="bounded")
-    tca = datetime.fromtimestamp(result.x, tz=timezone.utc)
+    tca = datetime.fromtimestamp(result.x, tz=UTC)
     miss_km = float(result.fun)
     return tca, miss_km
 

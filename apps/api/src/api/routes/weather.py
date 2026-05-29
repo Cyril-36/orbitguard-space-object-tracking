@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
+from shared.schemas.weather import WeatherResponse
 from sqlmodel import Session
 
 from api.dependencies import get_db
 from api.services.weather_service import get_current_weather, get_weather_history
-from shared.schemas.weather import WeatherResponse
 
 router = APIRouter(prefix="/api/v1/weather", tags=["weather"])
 

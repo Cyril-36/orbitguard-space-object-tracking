@@ -27,8 +27,12 @@ def _propagate_sgp4(
     Raises OrbitDecayedError if SGP4 returns non-zero error code.
     """
     jd, fr = jday(
-        timestamp.year, timestamp.month, timestamp.day,
-        timestamp.hour, timestamp.minute, timestamp.second + timestamp.microsecond / 1e6,
+        timestamp.year,
+        timestamp.month,
+        timestamp.day,
+        timestamp.hour,
+        timestamp.minute,
+        timestamp.second + timestamp.microsecond / 1e6,
     )
     error_code, position, velocity = satrec.sgp4(jd, fr)
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from orbit_engine.models import TLERecord
 
@@ -24,9 +24,7 @@ def validate_tle(line1: str, line2: str) -> bool:
         return False
     if _tle_checksum(line1) != int(line1[68]):
         return False
-    if _tle_checksum(line2) != int(line2[68]):
-        return False
-    return True
+    return _tle_checksum(line2) == int(line2[68])
 
 
 def _parse_epoch(line1: str) -> datetime:
@@ -39,7 +37,7 @@ def _parse_epoch(line1: str) -> datetime:
     year = year + 2000 if year < 57 else year + 1900
 
     day_of_year = float(day_str)
-    epoch = datetime(year, 1, 1, tzinfo=timezone.utc) + timedelta(days=day_of_year - 1)
+    epoch = datetime(year, 1, 1, tzinfo=UTC) + timedelta(days=day_of_year - 1)
     return epoch
 
 

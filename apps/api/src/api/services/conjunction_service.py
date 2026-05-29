@@ -1,11 +1,10 @@
 from __future__ import annotations
 
+from shared.database.models import ConjunctionDB
+from shared.schemas.common import PaginatedResponse
+from shared.schemas.conjunctions import ConjunctionResponse
 from sqlalchemy import func
 from sqlmodel import Session, col, select
-
-from shared.database.models import ConjunctionDB
-from shared.schemas.conjunctions import ConjunctionResponse
-from shared.schemas.common import PaginatedResponse
 
 
 def get_conjunctions(
@@ -37,7 +36,11 @@ def get_conjunctions(
     total_pages = (total + per_page - 1) // per_page
 
     return PaginatedResponse(
-        items=items, total=total, page=page, per_page=per_page, total_pages=total_pages,
+        items=items,
+        total=total,
+        page=page,
+        per_page=per_page,
+        total_pages=total_pages,
     )
 
 

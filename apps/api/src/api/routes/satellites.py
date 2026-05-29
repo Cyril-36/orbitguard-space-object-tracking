@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from shared.schemas.common import PaginatedResponse
+from shared.schemas.satellites import SatelliteResponse, SatelliteSummaryResponse
 from sqlmodel import Session
 
 from api.dependencies import get_db
@@ -9,8 +11,6 @@ from api.services.satellite_service import (
     get_satellite_summary,
     get_satellites,
 )
-from shared.schemas.satellites import SatelliteResponse, SatelliteSummaryResponse
-from shared.schemas.common import PaginatedResponse
 
 router = APIRouter(prefix="/api/v1/satellites", tags=["satellites"])
 

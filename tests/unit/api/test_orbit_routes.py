@@ -1,13 +1,13 @@
+from datetime import UTC, datetime
+
 import pytest
-from datetime import datetime, timezone
+from api.dependencies import get_db
+from api.main import app
 from fastapi.testclient import TestClient
+from shared.constants import ObjectType, OrbitClass
+from shared.database.models import SpaceObject, TLERecordDB
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
-
-from api.main import app
-from api.dependencies import get_db
-from shared.database.models import SpaceObject, TLERecordDB
-from shared.constants import ObjectType, OrbitClass
 
 from tests.conftest import ISS_TLE_LINE1, ISS_TLE_LINE2
 
@@ -28,6 +28,7 @@ def db_session():
 def client(db_session):
     def override():
         yield db_session
+
     app.dependency_overrides[get_db] = override
     with TestClient(app) as c:
         yield c
@@ -37,18 +38,26 @@ def client(db_session):
 @pytest.fixture
 def seeded_db(db_session):
     obj = SpaceObject(
-        norad_id=25544, name="ISS (ZARYA)",
-        object_type=ObjectType.PAYLOAD, orbit_class=OrbitClass.LEO,
+        norad_id=25544,
+        name="ISS (ZARYA)",
+        object_type=ObjectType.PAYLOAD,
+        orbit_class=OrbitClass.LEO,
     )
     # The service parses the TLE *lines* (not these numeric fields), so the
     # effective epoch is the canonical 2008-09-20 epoch. Times below are chosen
     # near that epoch so propagation stays within the validity window.
     tle = TLERecordDB(
         norad_id=25544,
-        epoch=datetime(2008, 9, 20, 12, 25, 40, tzinfo=timezone.utc),
-        mean_motion=15.72125391, eccentricity=0.0006703, inclination=51.6416,
-        raan=247.4627, arg_perigee=130.5360, mean_anomaly=325.0288,
-        bstar=-0.11606e-4, tle_line1=ISS_TLE_LINE1, tle_line2=ISS_TLE_LINE2,
+        epoch=datetime(2008, 9, 20, 12, 25, 40, tzinfo=UTC),
+        mean_motion=15.72125391,
+        eccentricity=0.0006703,
+        inclination=51.6416,
+        raan=247.4627,
+        arg_perigee=130.5360,
+        mean_anomaly=325.0288,
+        bstar=-0.11606e-4,
+        tle_line1=ISS_TLE_LINE1,
+        tle_line2=ISS_TLE_LINE2,
     )
     db_session.add_all([obj, tle])
     db_session.commit()

@@ -1,12 +1,11 @@
-import pytest
-import numpy as np
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
-from orbit_engine.conjunction import altitude_filter, screen_pairwise, find_tca
-from orbit_engine.models import TLERecord, ConjunctionEvent, PropagationWindow
+import pytest
+from orbit_engine.conjunction import altitude_filter, screen_pairwise
+from orbit_engine.models import ConjunctionEvent, PropagationWindow, TLERecord
 from orbit_engine.tle_parser import parse_tle
 
-from tests.conftest import ISS_TLE_NAME, ISS_TLE_LINE1, ISS_TLE_LINE2
+from tests.conftest import ISS_TLE_LINE1, ISS_TLE_LINE2, ISS_TLE_NAME
 
 
 @pytest.fixture

@@ -1,11 +1,10 @@
 import pytest
-
+from data_pipeline.transforms.tle_transform import tle_to_db_record, tle_to_space_object
 from orbit_engine.tle_parser import parse_tle
-from data_pipeline.transforms.tle_transform import tle_to_space_object, tle_to_db_record
-from shared.database.models import SpaceObject, TLERecordDB
 from shared.constants import OrbitClass
+from shared.database.models import SpaceObject, TLERecordDB
 
-from tests.conftest import ISS_TLE_NAME, ISS_TLE_LINE1, ISS_TLE_LINE2
+from tests.conftest import ISS_TLE_LINE1, ISS_TLE_LINE2, ISS_TLE_NAME
 
 
 @pytest.fixture

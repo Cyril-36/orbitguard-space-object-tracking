@@ -1,13 +1,13 @@
+from datetime import UTC, datetime
+
 import pytest
-from datetime import datetime, timezone
+from api.dependencies import get_db
+from api.main import app
 from fastapi.testclient import TestClient
+from shared.constants import RiskLevel
+from shared.database.models import ConjunctionDB
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
-
-from api.main import app
-from api.dependencies import get_db
-from shared.database.models import ConjunctionDB
-from shared.constants import RiskLevel
 
 
 @pytest.fixture
@@ -26,6 +26,7 @@ def db_session():
 def client(db_session):
     def override():
         yield db_session
+
     app.dependency_overrides[get_db] = override
     with TestClient(app) as c:
         yield c
@@ -35,10 +36,13 @@ def client(db_session):
 @pytest.fixture
 def seeded_db(db_session):
     conj = ConjunctionDB(
-        primary_norad_id=25544, secondary_norad_id=99999,
-        tca=datetime(2024, 1, 2, 14, 30, tzinfo=timezone.utc),
-        miss_distance_km=2.5, relative_velocity_km_s=14.2,
-        risk_score=0.82, risk_level=RiskLevel.CRITICAL,
+        primary_norad_id=25544,
+        secondary_norad_id=99999,
+        tca=datetime(2024, 1, 2, 14, 30, tzinfo=UTC),
+        miss_distance_km=2.5,
+        relative_velocity_km_s=14.2,
+        risk_score=0.82,
+        risk_level=RiskLevel.CRITICAL,
     )
     db_session.add(conj)
     db_session.commit()

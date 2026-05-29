@@ -1,5 +1,11 @@
-from shared.schemas.common import PaginatedResponse, ErrorResponse, ErrorDetail
-from shared.schemas.satellites import SatelliteResponse, SatelliteSummaryResponse
-from shared.schemas.orbits import PositionResponse, TrajectoryResponse, TrajectoryPoint
-from shared.schemas.conjunctions import ConjunctionResponse, RiskScoreResponse
-from shared.schemas.weather import WeatherResponse
+from shared.schemas.common import ErrorDetail as ErrorDetail
+from shared.schemas.common import ErrorResponse as ErrorResponse
+from shared.schemas.common import PaginatedResponse as PaginatedResponse
+from shared.schemas.conjunctions import ConjunctionResponse as ConjunctionResponse
+from shared.schemas.conjunctions import RiskScoreResponse as RiskScoreResponse
+from shared.schemas.orbits import PositionResponse as PositionResponse
+from shared.schemas.orbits import TrajectoryPoint as TrajectoryPoint
+from shared.schemas.orbits import TrajectoryResponse as TrajectoryResponse
+from shared.schemas.satellites import SatelliteResponse as SatelliteResponse
+from shared.schemas.satellites import SatelliteSummaryResponse as SatelliteSummaryResponse
+from shared.schemas.weather import WeatherResponse as WeatherResponse

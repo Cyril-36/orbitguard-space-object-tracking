@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import numpy as np
-
 from orbit_engine.models import TLERecord
 from shared.constants import ObjectType, classify_orbit
 from shared.database.models import SpaceObject, TLERecordDB

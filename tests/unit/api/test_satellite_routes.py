@@ -1,12 +1,11 @@
 import pytest
+from api.dependencies import get_db
+from api.main import app
 from fastapi.testclient import TestClient
+from shared.constants import ObjectType, OrbitClass
+from shared.database.models import SpaceObject
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
-
-from api.main import app
-from api.dependencies import get_db
-from shared.database.models import SpaceObject
-from shared.constants import ObjectType, OrbitClass
 
 
 @pytest.fixture
@@ -35,12 +34,18 @@ def client(db_session: Session):
 @pytest.fixture
 def seeded_db(db_session: Session):
     iss = SpaceObject(
-        norad_id=25544, name="ISS (ZARYA)",
-        object_type=ObjectType.PAYLOAD, orbit_class=OrbitClass.LEO, country="US",
+        norad_id=25544,
+        name="ISS (ZARYA)",
+        object_type=ObjectType.PAYLOAD,
+        orbit_class=OrbitClass.LEO,
+        country="US",
     )
     starlink = SpaceObject(
-        norad_id=44713, name="STARLINK-1007",
-        object_type=ObjectType.PAYLOAD, orbit_class=OrbitClass.LEO, country="US",
+        norad_id=44713,
+        name="STARLINK-1007",
+        object_type=ObjectType.PAYLOAD,
+        orbit_class=OrbitClass.LEO,
+        country="US",
     )
     db_session.add_all([iss, starlink])
     db_session.commit()

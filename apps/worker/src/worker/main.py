@@ -2,17 +2,16 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from sqlmodel import Session, select
-
 from data_pipeline.sources.celestrak import fetch_active_satellites
 from data_pipeline.sources.noaa import fetch_kp_index, kp_row_to_weather
 from data_pipeline.transforms.tle_transform import tle_to_db_record, tle_to_space_object
 from shared.database.engine import create_db_and_tables, get_engine
 from shared.database.models import SpaceObject, SpaceWeather
+from sqlmodel import Session, select
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logger = logging.getLogger("orbitguard.worker")
@@ -35,7 +34,7 @@ async def fetch_and_store_tles() -> None:
                 session.add(obj)
             else:
                 existing.name = tle.name
-                existing.updated_at = datetime.now(timezone.utc)
+                existing.updated_at = datetime.now(UTC)
 
             db_tle = tle_to_db_record(tle)
             session.add(db_tle)

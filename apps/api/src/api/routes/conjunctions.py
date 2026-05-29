@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from shared.schemas.common import PaginatedResponse
+from shared.schemas.conjunctions import ConjunctionResponse
 from sqlmodel import Session
 
 from api.dependencies import get_db
 from api.services.conjunction_service import get_conjunction_by_id, get_conjunctions
-from shared.schemas.conjunctions import ConjunctionResponse
-from shared.schemas.common import PaginatedResponse
 
 router = APIRouter(prefix="/api/v1/conjunctions", tags=["conjunctions"])
 

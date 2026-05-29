@@ -1,7 +1,5 @@
-import pytest
-
-from ml_pipeline.scoring.rule_based import compute_rule_based_risk, RiskScore
-from shared.constants import RiskLevel, ObjectType
+from ml_pipeline.scoring.rule_based import RiskScore, compute_rule_based_risk
+from shared.constants import ObjectType, RiskLevel
 
 
 class TestRuleBasedRisk:

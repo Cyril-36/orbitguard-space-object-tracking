@@ -1,11 +1,10 @@
 from __future__ import annotations
 
+from shared.database.models import SpaceObject
+from shared.schemas.common import PaginatedResponse
+from shared.schemas.satellites import SatelliteResponse, SatelliteSummaryResponse
 from sqlalchemy import func
 from sqlmodel import Session, col, select
-
-from shared.database.models import SpaceObject
-from shared.schemas.satellites import SatelliteResponse, SatelliteSummaryResponse
-from shared.schemas.common import PaginatedResponse
 
 
 def get_satellites(
@@ -25,9 +24,7 @@ def get_satellites(
     if search:
         query = query.where(col(SpaceObject.name).contains(search))
 
-    total = session.exec(
-        select(func.count()).select_from(query.subquery())
-    ).one()
+    total = session.exec(select(func.count()).select_from(query.subquery())).one()
 
     query = query.offset((page - 1) * per_page).limit(per_page)
     objects = session.exec(query).all()
@@ -53,16 +50,14 @@ def get_satellite_summary(session: Session) -> SatelliteSummaryResponse:
 
     by_type: dict[str, int] = {}
     type_rows = session.exec(
-        select(SpaceObject.object_type, func.count())
-        .group_by(SpaceObject.object_type)
+        select(SpaceObject.object_type, func.count()).group_by(SpaceObject.object_type)
     ).all()
     for row in type_rows:
         by_type[row[0]] = row[1]
 
     by_orbit: dict[str, int] = {}
     orbit_rows = session.exec(
-        select(SpaceObject.orbit_class, func.count())
-        .group_by(SpaceObject.orbit_class)
+        select(SpaceObject.orbit_class, func.count()).group_by(SpaceObject.orbit_class)
     ).all()
     for row in orbit_rows:
         by_orbit[row[0]] = row[1]

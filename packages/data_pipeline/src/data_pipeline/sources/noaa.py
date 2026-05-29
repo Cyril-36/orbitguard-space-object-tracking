@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
-from tenacity import retry, stop_after_attempt, wait_exponential
-
 from shared.database.models import SpaceWeather
+from tenacity import retry, stop_after_attempt, wait_exponential
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +42,7 @@ def kp_row_to_weather(row: list) -> SpaceWeather | None:
     try:
         time_tag = row[0]
         kp_value = float(row[1])
-        ts = datetime.strptime(time_tag, "%Y-%m-%d %H:%M:%S.%f").replace(tzinfo=timezone.utc)
+        ts = datetime.strptime(time_tag, "%Y-%m-%d %H:%M:%S.%f").replace(tzinfo=UTC)
 
         storm_level = "NONE"
         if kp_value >= 8:

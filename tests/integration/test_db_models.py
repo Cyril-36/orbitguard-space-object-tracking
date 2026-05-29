@@ -1,10 +1,9 @@
+from datetime import UTC, datetime
+
 import pytest
-from datetime import datetime, timezone
-
-from sqlmodel import Session, SQLModel, create_engine
-
-from shared.database.models import SpaceObject, TLERecordDB, ConjunctionDB, SpaceWeather
 from shared.constants import ObjectType, OrbitClass, RiskLevel
+from shared.database.models import ConjunctionDB, SpaceObject, TLERecordDB
+from sqlmodel import Session, SQLModel, create_engine
 
 
 @pytest.fixture
@@ -38,7 +37,7 @@ class TestTLERecordDB:
     def test_create_tle_record(self, db_session: Session):
         tle = TLERecordDB(
             norad_id=25544,
-            epoch=datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc),
+            epoch=datetime(2024, 1, 1, 12, 0, 0, tzinfo=UTC),
             mean_motion=15.4956,
             eccentricity=0.0006703,
             inclination=51.64,
@@ -61,7 +60,7 @@ class TestConjunctionDB:
         conj = ConjunctionDB(
             primary_norad_id=25544,
             secondary_norad_id=99999,
-            tca=datetime(2024, 1, 2, 14, 30, 0, tzinfo=timezone.utc),
+            tca=datetime(2024, 1, 2, 14, 30, 0, tzinfo=UTC),
             miss_distance_km=2.5,
             relative_velocity_km_s=14.2,
             risk_score=0.82,

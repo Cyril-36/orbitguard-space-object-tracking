@@ -1,16 +1,15 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel
 
 
 class WeatherResponse(BaseModel):
     timestamp: datetime
-    f10_7_flux: Optional[float] = None
-    kp_index: Optional[float] = None
-    ap_index: Optional[float] = None
+    f10_7_flux: float | None = None
+    kp_index: float | None = None
+    ap_index: float | None = None
     storm_level: str
 
     model_config = {"from_attributes": True}

@@ -3,10 +3,9 @@ from __future__ import annotations
 import logging
 
 import httpx
-from tenacity import retry, stop_after_attempt, wait_exponential
-
 from orbit_engine.models import TLERecord
 from orbit_engine.tle_parser import parse_tle_file
+from tenacity import retry, stop_after_attempt, wait_exponential
 
 logger = logging.getLogger(__name__)
 
@@ -14,9 +13,9 @@ CELESTRAK_GP_URL = "https://celestrak.org/NORAD/elements/gp.php"
 
 # CelesTrak catalog groups for MVP
 CATALOG_GROUPS = [
-    "active",       # All active satellites
-    "stations",     # Space stations
-    "last-30-days", # Recently launched
+    "active",  # All active satellites
+    "stations",  # Space stations
+    "last-30-days",  # Recently launched
 ]
 
 

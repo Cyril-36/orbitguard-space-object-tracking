@@ -2,9 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Generator
 
-from sqlmodel import Session
-
 from shared.database.engine import get_engine
+from sqlmodel import Session
 
 
 def get_db() -> Generator[Session, None, None]:

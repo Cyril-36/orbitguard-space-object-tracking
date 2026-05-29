@@ -3,12 +3,12 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from shared.schemas.orbits import PositionResponse, TrajectoryResponse
 from sqlmodel import Session
 
 from api.config import settings
 from api.dependencies import get_db
 from api.services.orbit_service import get_position, get_trajectory
-from shared.schemas.orbits import PositionResponse, TrajectoryResponse
 
 router = APIRouter(prefix="/api/v1/orbits", tags=["orbits"])
 
@@ -22,7 +22,7 @@ def position(
     try:
         return get_position(session, norad_id, at)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e)) from e
 
 
 @router.get("/{norad_id}/trajectory", response_model=TrajectoryResponse)
@@ -49,4 +49,4 @@ def trajectory(
     try:
         return get_trajectory(session, norad_id, start, end, step_seconds)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e)) from e

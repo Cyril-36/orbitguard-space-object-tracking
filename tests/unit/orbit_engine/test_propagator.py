@@ -1,12 +1,12 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
-from datetime import datetime, timedelta, timezone
-
-from orbit_engine.models import TLERecord, PositionResult, PropagationWindow
-from orbit_engine.tle_parser import parse_tle
-from orbit_engine.propagator import propagate_single, propagate_window, propagate_batch
 from orbit_engine.exceptions import PropagationValidityError
+from orbit_engine.models import PositionResult, PropagationWindow, TLERecord
+from orbit_engine.propagator import propagate_batch, propagate_single, propagate_window
+from orbit_engine.tle_parser import parse_tle
 
-from tests.conftest import ISS_TLE_NAME, ISS_TLE_LINE1, ISS_TLE_LINE2
+from tests.conftest import ISS_TLE_LINE1, ISS_TLE_LINE2, ISS_TLE_NAME
 
 
 @pytest.fixture
@@ -86,6 +86,6 @@ class TestPropagateBatch:
         assert results[0].norad_id == 25544
 
     def test_batch_empty_list(self):
-        at = datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+        at = datetime(2024, 1, 1, 12, 0, 0, tzinfo=UTC)
         results = propagate_batch([], at)
         assert results == []

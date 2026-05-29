@@ -1,20 +1,20 @@
-import pytest
-import numpy as np
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from orbit_engine.coordinates import teme_to_itrs, itrs_to_lla, teme_to_lla
+import numpy as np
+import pytest
+from orbit_engine.coordinates import itrs_to_lla, teme_to_itrs, teme_to_lla
 
 
 class TestTemeToItrs:
     def test_returns_tuple_of_three_floats(self):
-        ts = datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+        ts = datetime(2024, 1, 1, 12, 0, 0, tzinfo=UTC)
         result = teme_to_itrs((4000.0, 3000.0, 3500.0), ts)
         assert len(result) == 3
         assert all(isinstance(v, float) for v in result)
 
     def test_magnitude_preserved(self):
         """TEME->ITRS is a rotation, so vector magnitude should be preserved."""
-        ts = datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+        ts = datetime(2024, 1, 1, 12, 0, 0, tzinfo=UTC)
         teme = (4000.0, 3000.0, 3500.0)
         itrs = teme_to_itrs(teme, ts)
         teme_mag = np.linalg.norm(teme)
@@ -53,7 +53,7 @@ class TestItrsToLla:
 class TestTemeToLla:
     def test_iss_altitude_range(self):
         """ISS-like position should give altitude ~350-450 km."""
-        ts = datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+        ts = datetime(2024, 1, 1, 12, 0, 0, tzinfo=UTC)
         # Approximate ISS TEME position (|r| ~6747 km -> ~376 km altitude)
         teme = (4400.0, 3250.0, 3950.0)
         lat, lon, alt = teme_to_lla(teme, ts)
