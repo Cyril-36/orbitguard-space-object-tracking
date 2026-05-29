@@ -14,7 +14,8 @@ import { SatelliteDetail } from './screens/SatelliteDetail';
 import { ConjunctionsList } from './screens/ConjunctionsList';
 import { ConjunctionDetail } from './screens/ConjunctionDetail';
 import { Settings } from './screens/Settings';
-import { GlobePlaceholder } from './screens/GlobePlaceholder';
+import { GlobeScreen } from './screens/GlobeScreen';
+import { BootLoader } from './components/BootLoader';
 
 // ---------- Types ----------
 
@@ -126,6 +127,8 @@ export default function App() {
   const f = OG.fmt;
   const [screen, setScreen] = useState<Screen>('dashboard');
   const [param, setParam] = useState<NavParam>(null);
+  const [focusConj, setFocusConj] = useState<Conjunction | null>(null);
+  const [booting, setBooting] = useState(true);
   const [tw, setTweak] = useTweaks(TWEAK_DEFAULTS);
   const theme = tw.theme as string;
   const setTheme = (v: string) => setTweak('theme', v);
@@ -137,6 +140,12 @@ export default function App() {
     document.body.dataset.theme = theme;
   }, [theme]);
 
+  // brief boot loader on first mount ("waking up orbital telemetry gateway")
+  useEffect(() => {
+    const t = setTimeout(() => setBooting(false), 1400);
+    return () => clearTimeout(t);
+  }, []);
+
   const dismiss = useCallback((id: number) => setToasts(ts => ts.filter(t => t.id !== id)), []);
 
   const pushToast = useCallback((t: Omit<Toast, 'id'>) => {
@@ -146,9 +155,10 @@ export default function App() {
     return id;
   }, [dismiss]);
 
-  const nav: NavFn = useCallback((s, p, _extra) => {
+  const nav: NavFn = useCallback((s, p, extra) => {
     setScreen(s);
-    setParam(p ?? null);
+    if (s === 'globe') setFocusConj((extra ?? p ?? null) as Conjunction | null);
+    else setParam(p ?? null);
     document.querySelector('.main')?.scrollTo(0, 0);
   }, []);
 
@@ -201,7 +211,7 @@ export default function App() {
 
   let view: React.ReactNode;
   if (screen === 'dashboard')       view = <Dashboard nav={nav} onRunScreening={runScreening} />;
-  else if (screen === 'globe')      view = <GlobePlaceholder />;
+  else if (screen === 'globe')      view = <GlobeScreen nav={nav} focusConj={focusConj} />;
   else if (screen === 'satellites') view = <SatelliteCatalog nav={nav} />;
   else if (screen === 'satellite')  view = <SatelliteDetail obj={(param as SpaceObject) ?? OG.objects[0]} nav={nav} />;
   else if (screen === 'conjunctions') view = <ConjunctionsList nav={nav} onRunScreening={runScreening} />;
@@ -210,6 +220,7 @@ export default function App() {
 
   return (
     <div className="app">
+      {booting && <BootLoader />}
       {/* Brand */}
       <div className="brand">
         <div className="brand-mark"><BrandMark /></div>
