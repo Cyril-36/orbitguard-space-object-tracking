@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+.venv/
+
+# uv
+uv.lock
+
+# Environment
+.env
+
+# Database
+*.db
+*.sqlite
+
+# MLflow
+mlruns/
+
+# IDE
+.vscode/
+.idea/
+
+# Node
+node_modules/
+apps/web/dist/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+htmlcov/
+.coverage
+.pytest_cache/
