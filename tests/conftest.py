@@ -1,10 +1,15 @@
-import sys
-from pathlib import Path
+# tests/conftest.py
+from datetime import datetime, timezone
 
-# Add all package sources to sys.path for imports to work in tests
-workspace_root = Path(__file__).parent.parent
-packages_dir = workspace_root / "packages"
+import pytest  # noqa: F401  (imported so test modules can rely on conftest discovery)
 
-for package_dir in packages_dir.glob("*/src"):
-    if package_dir.exists():
-        sys.path.insert(0, str(package_dir))
+# Canonical Vallado ISS TLE — the standard SGP4 reference TLE.
+# Verified-valid checksums (ends in 2927 / 3537). Epoch: 2008-09-20 ~12:25:40 UTC.
+# Using this guarantees validate_tle() passes and matches published SGP4 test vectors.
+# All propagation tests are epoch-RELATIVE so the 2008 epoch is irrelevant to assertions.
+ISS_TLE_NAME = "ISS (ZARYA)"
+ISS_TLE_LINE1 = "1 25544U 98067A   08264.51782528 -.00002182  00000-0 -11606-4 0  2927"
+ISS_TLE_LINE2 = "2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563537"
+
+# Canonical epoch parsed from the TLE above, for tests that need an absolute time.
+ISS_TLE_EPOCH = datetime(2008, 9, 20, 12, 25, 40, tzinfo=timezone.utc)
