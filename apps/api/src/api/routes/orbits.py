@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from orbit_engine.exceptions import PropagationValidityError
 from shared.schemas.orbits import PositionResponse, TrajectoryResponse
 from sqlmodel import Session
 
@@ -21,6 +22,8 @@ def position(
 ):
     try:
         return get_position(session, norad_id, at)
+    except PropagationValidityError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
 
@@ -48,5 +51,7 @@ def trajectory(
 
     try:
         return get_trajectory(session, norad_id, start, end, step_seconds)
+    except PropagationValidityError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e

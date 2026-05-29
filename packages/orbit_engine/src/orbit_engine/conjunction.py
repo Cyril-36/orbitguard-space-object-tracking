@@ -99,6 +99,11 @@ def screen_pairwise(
 
     Returns:
         list of ConjunctionEvent for all close approaches below threshold_km
+
+    Limitation: if two objects remain within coarse_buffer_km continuously across
+    multiple orbital passes in the window, those passes merge into one interval and
+    only the global-minimum TCA is reported (secondary close approaches are missed).
+    Phase 2 should use multi-start/grid refinement per pass.
     """
     events: list[ConjunctionEvent] = []
 

@@ -10,7 +10,7 @@ from data_pipeline.sources.celestrak import fetch_active_satellites
 from data_pipeline.sources.noaa import fetch_kp_index, kp_row_to_weather
 from data_pipeline.transforms.tle_transform import tle_to_db_record, tle_to_space_object
 from shared.database.engine import create_db_and_tables, get_engine
-from shared.database.models import SpaceObject, SpaceWeather
+from shared.database.models import SpaceObject, SpaceWeather, TLERecordDB
 from sqlmodel import Session, select
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -36,9 +36,14 @@ async def fetch_and_store_tles() -> None:
                 existing.name = tle.name
                 existing.updated_at = datetime.now(UTC)
 
-            db_tle = tle_to_db_record(tle)
-            session.add(db_tle)
-            stored += 1
+            existing_tle = session.exec(
+                select(TLERecordDB)
+                .where(TLERecordDB.norad_id == tle.norad_id)
+                .where(TLERecordDB.epoch == tle.epoch)
+            ).first()
+            if existing_tle is None:
+                session.add(tle_to_db_record(tle))
+                stored += 1
 
         session.commit()
         logger.info(f"Stored {stored} TLE records")
@@ -84,8 +89,10 @@ def main() -> None:
     scheduler.start()
     logger.info("OrbitGuard ETL worker started")
 
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
     try:
-        asyncio.get_event_loop().run_forever()
+        loop.run_forever()
     except (KeyboardInterrupt, SystemExit):
         scheduler.shutdown()
         logger.info("Worker stopped")

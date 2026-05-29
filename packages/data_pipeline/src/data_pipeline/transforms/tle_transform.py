@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import numpy as np
 from orbit_engine.models import TLERecord
+from shared.constants import EARTH_RADIUS_KM as _RE
+from shared.constants import MU_EARTH_KM3_S2 as _MU
 from shared.constants import ObjectType, classify_orbit
 from shared.database.models import SpaceObject, TLERecordDB
-
-# Approximate altitude from mean motion for orbit classification
-_MU = 398600.4418
-_RE = 6378.137
 
 
 def _altitude_from_mean_motion(mean_motion: float, eccentricity: float) -> float:

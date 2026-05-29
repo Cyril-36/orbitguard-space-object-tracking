@@ -90,3 +90,5 @@ class TestSummary:
         assert response.status_code == 200
         data = response.json()
         assert data["total_objects"] == 2
+        assert data["by_type"]["PAYLOAD"] == 2
+        assert data["by_orbit_class"]["LEO"] == 2

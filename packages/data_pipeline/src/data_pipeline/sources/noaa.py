@@ -42,7 +42,15 @@ def kp_row_to_weather(row: list) -> SpaceWeather | None:
     try:
         time_tag = row[0]
         kp_value = float(row[1])
-        ts = datetime.strptime(time_tag, "%Y-%m-%d %H:%M:%S.%f").replace(tzinfo=UTC)
+        ts = None
+        for fmt in ("%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d %H:%M:%S"):
+            try:
+                ts = datetime.strptime(time_tag, fmt).replace(tzinfo=UTC)
+                break
+            except ValueError:
+                continue
+        if ts is None:
+            raise ValueError(f"Unrecognized time_tag format: {time_tag}")
 
         storm_level = "NONE"
         if kp_value >= 8:
