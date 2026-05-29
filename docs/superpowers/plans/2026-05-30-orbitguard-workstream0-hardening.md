@@ -388,7 +388,7 @@ async def fetch_active_satellites(client: httpx.AsyncClient | None = None) -> li
 
     try:
         return await fetch_tle_group("active", client)
-    except (httpx.HTTPError, OSError) as exc:
+    except (httpx.HTTPError, OSError, RetryError) as exc:
         logger.warning(f"CelesTrak fetch failed ({exc!r}); falling back to bundled sample")
         return load_sample_tles()
     finally:
@@ -396,7 +396,13 @@ async def fetch_active_satellites(client: httpx.AsyncClient | None = None) -> li
             await client.aclose()
 ```
 
-Note: `httpx.HTTPStatusError` (from `raise_for_status` on 403) and `httpx.ConnectError` are both subclasses of `httpx.HTTPError`, so the single `except (httpx.HTTPError, OSError)` covers both fallback cases after tenacity exhausts its retries.
+Add `RetryError` to the tenacity import line:
+
+```python
+from tenacity import RetryError, retry, stop_after_attempt, wait_exponential
+```
+
+Note: `fetch_tle_group` is wrapped by `@retry(stop=stop_after_attempt(3))`. After the retries are exhausted, tenacity re-raises the final error wrapped in `tenacity.RetryError` (not the original `httpx.HTTPStatusError`/`ConnectError`), so the fallback **must** catch `RetryError`. `httpx.HTTPError`/`OSError` are kept for the (rare) non-retried path.
 
 - [ ] **Step 6: Ensure the data file ships in the wheel**
 
