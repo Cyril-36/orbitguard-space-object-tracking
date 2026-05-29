@@ -1,0 +1,177 @@
+/* ============================================================
+   OrbitGuard — Design Tokens
+   "Scientific mission-control": dark, precise, telemetry-grade
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root {
+  /* ---- Surfaces (deep space, blue-black) ---- */
+  --bg-0: oklch(0.145 0.013 255);   /* app void */
+  --bg-1: oklch(0.178 0.015 255);   /* base panel */
+  --bg-2: oklch(0.205 0.016 255);   /* raised panel */
+  --bg-3: oklch(0.245 0.018 256);   /* hover / inset */
+  --bg-inset: oklch(0.158 0.014 255);
+
+  /* ---- Lines ---- */
+  --line: oklch(0.30 0.018 256);
+  --line-soft: oklch(0.26 0.016 256);
+  --line-strong: oklch(0.40 0.022 256);
+
+  /* ---- Text ---- */
+  --tx-0: oklch(0.96 0.006 256);    /* primary */
+  --tx-1: oklch(0.79 0.012 256);    /* secondary */
+  --tx-2: oklch(0.635 0.014 256);   /* muted */
+  --tx-3: oklch(0.50 0.014 256);    /* faint / placeholder */
+
+  /* ---- Accent: cyan telemetry ---- */
+  --accent: oklch(0.80 0.125 205);
+  --accent-bright: oklch(0.88 0.14 200);
+  --accent-dim: oklch(0.62 0.10 208);
+  --accent-ghost: oklch(0.80 0.125 205 / 0.12);
+  --accent-line: oklch(0.80 0.125 205 / 0.28);
+
+  /* secondary data-series hues */
+  --series-violet: oklch(0.72 0.14 290);
+  --series-teal:   oklch(0.78 0.11 175);
+
+  /* ---- Risk scale (colorblind-considerate hue+value ramp) ---- */
+  --risk-low: oklch(0.74 0.115 218);      /* cyan-blue */
+  --risk-medium: oklch(0.82 0.135 88);    /* amber */
+  --risk-high: oklch(0.71 0.165 52);      /* orange */
+  --risk-critical: oklch(0.635 0.205 26); /* red */
+
+  --risk-low-ghost: oklch(0.74 0.115 218 / 0.16);
+  --risk-medium-ghost: oklch(0.82 0.135 88 / 0.16);
+  --risk-high-ghost: oklch(0.71 0.165 52 / 0.16);
+  --risk-critical-ghost: oklch(0.635 0.205 26 / 0.18);
+
+  --ok: oklch(0.78 0.13 158);             /* nominal / online */
+  --ok-ghost: oklch(0.78 0.13 158 / 0.15);
+
+  /* ---- Radii ---- */
+  --r-xs: 3px;
+  --r-sm: 5px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+
+  /* ---- Shadows ---- */
+  --sh-1: 0 1px 2px oklch(0 0 0 / 0.4);
+  --sh-2: 0 4px 16px -4px oklch(0 0 0 / 0.55);
+  --sh-pop: 0 12px 40px -8px oklch(0 0 0 / 0.7);
+  --glow-accent: 0 0 0 1px var(--accent-line), 0 0 24px -6px oklch(0.80 0.125 205 / 0.5);
+
+  /* ---- Type ---- */
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* ---- Spacing base = 4px ---- */
+  --shell-nav: 232px;
+  --shell-head: 56px;
+}
+
+/* ---- Light theme (secondary) ---- */
+body[data-theme="light"] {
+  --bg-0: oklch(0.955 0.004 255);
+  --bg-1: oklch(0.995 0.002 255);
+  --bg-2: oklch(0.975 0.004 255);
+  --bg-3: oklch(0.935 0.006 255);
+  --bg-inset: oklch(0.965 0.004 255);
+  --line: oklch(0.88 0.008 255);
+  --line-soft: oklch(0.915 0.006 255);
+  --line-strong: oklch(0.78 0.012 255);
+  --tx-0: oklch(0.27 0.02 258);
+  --tx-1: oklch(0.40 0.02 258);
+  --tx-2: oklch(0.53 0.018 258);
+  --tx-3: oklch(0.66 0.016 258);
+  --accent: oklch(0.56 0.14 242);
+  --accent-bright: oklch(0.50 0.15 245);
+  --accent-dim: oklch(0.70 0.10 240);
+  --accent-ghost: oklch(0.56 0.14 242 / 0.10);
+  --accent-line: oklch(0.56 0.14 242 / 0.30);
+  --risk-low: oklch(0.55 0.13 235);
+  --risk-medium: oklch(0.62 0.14 75);
+  --risk-high: oklch(0.58 0.17 48);
+  --risk-critical: oklch(0.53 0.2 27);
+  --sh-2: 0 4px 16px -6px oklch(0.4 0.02 255 / 0.18);
+  --sh-pop: 0 12px 40px -10px oklch(0.4 0.02 255 / 0.28);
+}
+body[data-theme="light"] .glass { background: oklch(0.99 0.002 255 / 0.82); }
+body[data-theme="light"] .globe-stars { opacity: 0.25; }
+
+/* ---- Dark variant: Aurora (teal-green accent, cool base) ---- */
+body[data-theme="aurora"] {
+  --bg-0: oklch(0.150 0.018 205); --bg-1: oklch(0.183 0.020 205);
+  --bg-2: oklch(0.210 0.022 200); --bg-3: oklch(0.250 0.024 200);
+  --bg-inset: oklch(0.162 0.019 205);
+  --line: oklch(0.31 0.024 200); --line-soft: oklch(0.27 0.020 200); --line-strong: oklch(0.41 0.028 200);
+  --accent: oklch(0.80 0.13 168); --accent-bright: oklch(0.87 0.14 165); --accent-dim: oklch(0.62 0.10 170);
+  --accent-ghost: oklch(0.80 0.13 168 / 0.12); --accent-line: oklch(0.80 0.13 168 / 0.28);
+  --series-violet: oklch(0.74 0.13 300); --series-teal: oklch(0.80 0.11 185);
+}
+
+/* ---- Dark variant: Nebula (violet accent, indigo base) ---- */
+body[data-theme="nebula"] {
+  --bg-0: oklch(0.150 0.022 288); --bg-1: oklch(0.185 0.026 286);
+  --bg-2: oklch(0.214 0.030 285); --bg-3: oklch(0.255 0.034 284);
+  --bg-inset: oklch(0.163 0.024 288);
+  --line: oklch(0.32 0.034 285); --line-soft: oklch(0.28 0.028 285); --line-strong: oklch(0.42 0.040 284);
+  --accent: oklch(0.74 0.14 292); --accent-bright: oklch(0.82 0.15 292); --accent-dim: oklch(0.58 0.11 292);
+  --accent-ghost: oklch(0.74 0.14 292 / 0.14); --accent-line: oklch(0.74 0.14 292 / 0.30);
+}
+
+/* ---- Dark variant: Carbon (neutral graphite, ice-blue accent) ---- */
+body[data-theme="carbon"] {
+  --bg-0: oklch(0.155 0.004 260); --bg-1: oklch(0.190 0.005 260);
+  --bg-2: oklch(0.220 0.005 260); --bg-3: oklch(0.262 0.006 260);
+  --bg-inset: oklch(0.168 0.004 260);
+  --line: oklch(0.32 0.006 260); --line-soft: oklch(0.28 0.005 260); --line-strong: oklch(0.42 0.008 260);
+  --accent: oklch(0.80 0.075 235); --accent-bright: oklch(0.88 0.085 235); --accent-dim: oklch(0.62 0.055 238);
+  --accent-ghost: oklch(0.80 0.075 235 / 0.12); --accent-line: oklch(0.80 0.075 235 / 0.26);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg-0);
+  color: var(--tx-0);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+#root { height: 100%; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--line-strong); background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* numeric / telemetry */
+.mono { font-family: var(--font-mono); font-feature-settings: "tnum" 1, "zero" 1; }
+.tnum { font-variant-numeric: tabular-nums; }
+.dim { color: var(--tx-2); }
+.faint { color: var(--tx-3); }
+
+/* tiny label caps */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tx-2);
+  font-weight: 500;
+}
+.stat-top .eyebrow, .panel-head .eyebrow { white-space: nowrap; }
+
+h1,h2,h3,h4 { font-family: var(--font-display); font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+
+::selection { background: var(--accent-ghost); color: var(--accent-bright); }
+
+button { font-family: inherit; cursor: pointer; }
+input, select { font-family: inherit; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
