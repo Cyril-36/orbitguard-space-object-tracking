@@ -78,7 +78,7 @@ export function SatelliteCatalog({ nav }: SatelliteCatalogProps) {
           <div className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
             <span className="eyebrow">Orbit</span>
             <select className="selectx" value={orbit} onChange={e => { setOrbit(e.target.value); setPage(0); }}>
-              {['ALL', 'LEO', 'MEO', 'GEO', 'HEO', 'SSO'].map(o => <option key={o}>{o}</option>)}
+              {['ALL', 'LEO', 'MEO', 'GEO', 'HEO', 'SSO', 'UNKNOWN'].map(o => <option key={o}>{o}</option>)}
             </select>
           </div>
           <div className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>

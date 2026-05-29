@@ -66,19 +66,24 @@ function objectFromSatellite(satellite: Satellite, index: number, position?: Pos
   }
 }
 
-function fallbackObjectIndex(noradId: number): number {
-  return Math.abs(noradId) % OG.objects.length
-}
-
 function objectFromConjunctionParticipant(noradId: number, name: string): SpaceObject {
-  const fallback = OG.objects[fallbackObjectIndex(noradId)]
-
   return {
-    ...fallback,
     id: noradId,
     norad: noradId,
-    name,
+    name: name || `NORAD ${noradId}`,
     type: 'Unknown',
+    orbit: 'UNKNOWN',
+    country: 'UNKNOWN',
+    operator: '—',
+    lat: 0,
+    lon: 0,
+    alt: 0,
+    vel: 0,
+    incl: 0,
+    risk: 0,
+    anomaly: false,
+    launched: 0,
+    epoch: 0,
   }
 }
 
@@ -217,7 +222,6 @@ export function buildOrbitGuardData(input: BuildOrbitGuardDataInput): OGData {
 
     const object = objectFromConjunctionParticipant(noradId, name)
     objectsByNorad.set(noradId, object)
-    objects.push(object)
     return object
   }
 
