@@ -19,6 +19,7 @@ from orbit_engine.models import ConjunctionEvent, PropagationWindow, TLERecord
 from shared.constants import ObjectType
 from shared.database.engine import create_db_and_tables, get_engine
 from shared.database.models import ConjunctionDB, SpaceObject, SpaceWeather, TLERecordDB
+from sqlalchemy import and_, func, or_
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, col, select
 
@@ -84,19 +85,23 @@ async def fetch_and_store_weather() -> None:
 
 def _load_candidate_tles(session: Session, limit: int) -> list[TLERecord]:
     """Return the newest TLE per object, up to limit objects, freshest first."""
-    rows = session.exec(select(TLERecordDB).order_by(col(TLERecordDB.epoch).desc())).all()
-    seen: set[int] = set()
-    out: list[TLERecord] = []
-
-    for row in rows:
-        if row.norad_id in seen:
-            continue
-        seen.add(row.norad_id)
-        out.append(db_record_to_tle(row))
-        if len(out) >= limit:
-            break
-
-    return out
+    ranked = select(
+        TLERecordDB.id.label("id"),
+        func.row_number()
+        .over(
+            partition_by=TLERecordDB.norad_id,
+            order_by=(col(TLERecordDB.epoch).desc(), col(TLERecordDB.id).desc()),
+        )
+        .label("rank"),
+    ).subquery()
+    rows = session.exec(
+        select(TLERecordDB)
+        .join(ranked, TLERecordDB.id == ranked.c.id)
+        .where(ranked.c.rank == 1)
+        .order_by(col(TLERecordDB.epoch).desc(), col(TLERecordDB.norad_id).asc())
+        .limit(limit)
+    ).all()
+    return [db_record_to_tle(row) for row in rows]
 
 
 def _object_type(session: Session, norad_id: int) -> ObjectType:
@@ -109,12 +114,21 @@ def _conjunction_exists(
     event: ConjunctionEvent,
     tolerance_seconds: float = 60.0,
 ) -> bool:
-    """Deduplicate by ordered object pair and a TCA tolerance window."""
+    """Deduplicate by unordered object pair and a TCA tolerance window."""
     event_tca = event.tca.replace(tzinfo=None)
     rows = session.exec(
-        select(ConjunctionDB)
-        .where(ConjunctionDB.primary_norad_id == event.primary_norad_id)
-        .where(ConjunctionDB.secondary_norad_id == event.secondary_norad_id)
+        select(ConjunctionDB).where(
+            or_(
+                and_(
+                    ConjunctionDB.primary_norad_id == event.primary_norad_id,
+                    ConjunctionDB.secondary_norad_id == event.secondary_norad_id,
+                ),
+                and_(
+                    ConjunctionDB.primary_norad_id == event.secondary_norad_id,
+                    ConjunctionDB.secondary_norad_id == event.primary_norad_id,
+                ),
+            )
+        )
     ).all()
 
     for row in rows:
@@ -186,8 +200,14 @@ def compute_and_store_conjunctions(
                 )
                 session.add(
                     ConjunctionDB(
-                        primary_norad_id=event.primary_norad_id,
-                        secondary_norad_id=event.secondary_norad_id,
+                        primary_norad_id=min(
+                            event.primary_norad_id,
+                            event.secondary_norad_id,
+                        ),
+                        secondary_norad_id=max(
+                            event.primary_norad_id,
+                            event.secondary_norad_id,
+                        ),
                         tca=event.tca,
                         miss_distance_km=event.miss_distance_km,
                         relative_velocity_km_s=event.relative_velocity_km_s,
@@ -203,11 +223,9 @@ def compute_and_store_conjunctions(
         return stored
 
 
-def main() -> None:
-    """Run the ETL scheduler."""
-    create_db_and_tables()
-
-    scheduler = AsyncIOScheduler()
+def _build_scheduler(event_loop: asyncio.AbstractEventLoop) -> AsyncIOScheduler:
+    """Build the worker scheduler on the loop that will run it."""
+    scheduler = AsyncIOScheduler(event_loop=event_loop)
 
     scheduler.add_job(fetch_and_store_tles, "interval", hours=8, id="fetch_tles")
     scheduler.add_job(fetch_and_store_weather, "interval", hours=3, id="fetch_weather")
@@ -222,16 +240,26 @@ def main() -> None:
     scheduler.add_job(fetch_and_store_tles, id="fetch_tles_startup")
     scheduler.add_job(fetch_and_store_weather, id="fetch_weather_startup")
 
-    scheduler.start()
-    logger.info("OrbitGuard ETL worker started")
+    return scheduler
+
+
+def main() -> None:
+    """Run the ETL scheduler."""
+    create_db_and_tables()
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
+    scheduler = _build_scheduler(loop)
+    scheduler.start()
+    logger.info("OrbitGuard ETL worker started")
+
     try:
         loop.run_forever()
     except (KeyboardInterrupt, SystemExit):
-        scheduler.shutdown()
         logger.info("Worker stopped")
+    finally:
+        scheduler.shutdown(wait=False)
+        loop.close()
 
 
 if __name__ == "__main__":
