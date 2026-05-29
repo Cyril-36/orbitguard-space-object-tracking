@@ -12,6 +12,7 @@
 
 ## Conventions
 
+- Every implementer prompt for this plan must explicitly say: `Use superpowers:subagent-driven-development for the workflow and superpowers:test-driven-development for code changes. Follow the repo handoff conventions in docs/HANDOFF.md.`
 - Run backend tools through `uv run`; run frontend checks from `apps/web` with `pnpm build`.
 - Keep the existing design intact. This workstream changes data plumbing, not layout or visual language.
 - Preserve mock fallback. Empty API responses and request failures must render a populated demo using `OG`.
@@ -808,7 +809,7 @@ Open the local app. Verify:
 Run:
 
 ```bash
-cd apps/web && pnpm build
+(cd apps/web && pnpm build)
 uv run pytest -q
 make lint
 ```
