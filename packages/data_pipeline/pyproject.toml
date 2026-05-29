@@ -20,3 +20,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/data_pipeline"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/data_pipeline/data/sample_active.tle" = "data_pipeline/data/sample_active.tle"
