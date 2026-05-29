@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import cast
 
 import numpy as np
 from orbit_engine.models import PropagationWindow
@@ -31,7 +32,7 @@ def get_position(
     if at is None:
         at = datetime.now(UTC)
 
-    obj = session.get(SpaceObject, norad_id)
+    obj = cast(SpaceObject | None, session.get(SpaceObject, norad_id))
     if obj is None:
         raise ValueError(f"Satellite {norad_id} not found")
 
@@ -67,7 +68,7 @@ def get_trajectory(
     step_seconds: int = 60,
 ) -> TrajectoryResponse:
     """Get satellite trajectory over a time window."""
-    obj = session.get(SpaceObject, norad_id)
+    obj = cast(SpaceObject | None, session.get(SpaceObject, norad_id))
     if obj is None:
         raise ValueError(f"Satellite {norad_id} not found")
 

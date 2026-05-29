@@ -18,12 +18,12 @@ def list_conjunctions(
     risk_level: str | None = Query(None, description="Comma-separated: HIGH,CRITICAL"),
     norad_id: int | None = Query(None),
     session: Session = Depends(get_db),
-):
+) -> PaginatedResponse[ConjunctionResponse]:
     return get_conjunctions(session, page, per_page, risk_level, norad_id)
 
 
 @router.get("/{conjunction_id}", response_model=ConjunctionResponse)
-def get_conjunction(conjunction_id: int, session: Session = Depends(get_db)):
+def get_conjunction(conjunction_id: int, session: Session = Depends(get_db)) -> ConjunctionResponse:
     result = get_conjunction_by_id(session, conjunction_id)
     if result is None:
         raise HTTPException(status_code=404, detail=f"Conjunction {conjunction_id} not found")

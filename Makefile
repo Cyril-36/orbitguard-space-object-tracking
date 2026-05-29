@@ -22,6 +22,7 @@ test-all:
 lint:
 	uv run ruff check .
 	uv run ruff format --check .
+	uv run mypy packages apps
 
 format:
 	uv run ruff format .

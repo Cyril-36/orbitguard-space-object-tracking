@@ -19,7 +19,7 @@ def position(
     norad_id: int,
     at: datetime | None = Query(None, description="UTC timestamp, default: now"),
     session: Session = Depends(get_db),
-):
+) -> PositionResponse:
     try:
         return get_position(session, norad_id, at)
     except PropagationValidityError as e:
@@ -35,7 +35,7 @@ def trajectory(
     end: datetime = Query(..., description="UTC end time"),
     step_seconds: int = Query(60, ge=30, description="Step in seconds (min 30)"),
     session: Session = Depends(get_db),
-):
+) -> TrajectoryResponse:
     max_days = settings.max_trajectory_days
     if (end - start).total_seconds() > max_days * 86400:
         raise HTTPException(

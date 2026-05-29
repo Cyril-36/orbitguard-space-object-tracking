@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import cast
+
 from shared.database.models import SpaceObject
 from shared.schemas.common import PaginatedResponse
 from shared.schemas.satellites import SatelliteResponse, SatelliteSummaryResponse
@@ -42,7 +44,7 @@ def get_satellites(
 
 
 def get_satellite_by_norad_id(session: Session, norad_id: int) -> SpaceObject | None:
-    return session.get(SpaceObject, norad_id)
+    return cast(SpaceObject | None, session.get(SpaceObject, norad_id))
 
 
 def get_satellite_summary(session: Session) -> SatelliteSummaryResponse:

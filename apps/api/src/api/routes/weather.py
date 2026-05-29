@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/v1/weather", tags=["weather"])
 
 
 @router.get("/current", response_model=WeatherResponse | None)
-def current_weather(session: Session = Depends(get_db)):
+def current_weather(session: Session = Depends(get_db)) -> WeatherResponse | None:
     return get_current_weather(session)
 
 
@@ -19,5 +19,5 @@ def current_weather(session: Session = Depends(get_db)):
 def weather_history(
     limit: int = Query(100, ge=1, le=1000),
     session: Session = Depends(get_db),
-):
+) -> list[WeatherResponse]:
     return get_weather_history(session, limit)

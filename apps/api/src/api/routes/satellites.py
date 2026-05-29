@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/v1/satellites", tags=["satellites"])
 
 
 @router.get("/summary", response_model=SatelliteSummaryResponse)
-def summary(session: Session = Depends(get_db)):
+def summary(session: Session = Depends(get_db)) -> SatelliteSummaryResponse:
     return get_satellite_summary(session)
 
 
@@ -28,12 +28,12 @@ def list_satellites(
     orbit_class: str | None = Query(None),
     search: str | None = Query(None),
     session: Session = Depends(get_db),
-):
+) -> PaginatedResponse[SatelliteResponse]:
     return get_satellites(session, page, per_page, object_type, orbit_class, search)
 
 
 @router.get("/{norad_id}", response_model=SatelliteResponse)
-def get_satellite(norad_id: int, session: Session = Depends(get_db)):
+def get_satellite(norad_id: int, session: Session = Depends(get_db)) -> SatelliteResponse:
     obj = get_satellite_by_norad_id(session, norad_id)
     if obj is None:
         raise HTTPException(status_code=404, detail=f"Satellite {norad_id} not found")

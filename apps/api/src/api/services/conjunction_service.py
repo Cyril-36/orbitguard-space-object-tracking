@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import cast
+
 from shared.database.models import ConjunctionDB
 from shared.schemas.common import PaginatedResponse
 from shared.schemas.conjunctions import ConjunctionResponse
@@ -45,4 +47,4 @@ def get_conjunctions(
 
 
 def get_conjunction_by_id(session: Session, conjunction_id: int) -> ConjunctionDB | None:
-    return session.get(ConjunctionDB, conjunction_id)
+    return cast(ConjunctionDB | None, session.get(ConjunctionDB, conjunction_id))

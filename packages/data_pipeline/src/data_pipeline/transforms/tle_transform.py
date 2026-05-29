@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from datetime import UTC
+from math import pi, pow
 
-import numpy as np
 from orbit_engine.models import TLERecord
 from shared.constants import EARTH_RADIUS_KM as _RE
 from shared.constants import MU_EARTH_KM3_S2 as _MU
@@ -12,8 +12,8 @@ from shared.database.models import SpaceObject, TLERecordDB
 
 def _altitude_from_mean_motion(mean_motion: float, eccentricity: float) -> float:
     """Approximate average altitude (km) from mean motion (rev/day)."""
-    n_rad_s = mean_motion * 2.0 * np.pi / 86400.0
-    a = (_MU / (n_rad_s**2)) ** (1.0 / 3.0)
+    n_rad_s = mean_motion * 2.0 * pi / 86400.0
+    a = pow(_MU / (n_rad_s**2), 1.0 / 3.0)
     return a * (1.0 - eccentricity) - _RE  # perigee altitude
 
 

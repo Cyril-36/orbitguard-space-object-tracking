@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from math import dist, pi, pow
 
-import numpy as np
 from scipy.optimize import minimize_scalar
 
 from orbit_engine.models import ConjunctionEvent, PropagationWindow, TLERecord
@@ -15,8 +15,8 @@ _EARTH_RADIUS_KM = 6378.137
 
 def _semi_major_axis_from_mean_motion(mean_motion_rev_day: float) -> float:
     """Approximate semi-major axis (km) from mean motion (rev/day)."""
-    n_rad_s = mean_motion_rev_day * 2.0 * np.pi / 86400.0
-    return (_MU_EARTH_KM3_S2 / (n_rad_s**2)) ** (1.0 / 3.0)
+    n_rad_s = mean_motion_rev_day * 2.0 * pi / 86400.0
+    return pow(_MU_EARTH_KM3_S2 / (n_rad_s**2), 1.0 / 3.0)
 
 
 def _apogee_perigee_km(tle: TLERecord) -> tuple[float, float]:
@@ -52,8 +52,7 @@ def _distance_at_time(
     """Compute Euclidean distance in TEME between two objects at time t."""
     p = propagate_single(primary_tle, t, max_propagation_hours=240.0)
     s = propagate_single(secondary_tle, t, max_propagation_hours=240.0)
-    diff = np.array(p.teme_position_km) - np.array(s.teme_position_km)
-    return float(np.linalg.norm(diff))
+    return dist(p.teme_position_km, s.teme_position_km)
 
 
 def find_tca(
@@ -124,9 +123,9 @@ def screen_pairwise(
         interval_start: datetime | None = None
 
         while current <= window.end:
-            dist = _distance_at_time(primary, secondary, current)
+            distance_km = _distance_at_time(primary, secondary, current)
 
-            if dist < coarse_buffer_km:
+            if distance_km < coarse_buffer_km:
                 if interval_start is None:
                     interval_start = current - step if current > window.start else current
             else:
@@ -148,9 +147,7 @@ def screen_pairwise(
                 p_pos = propagate_single(primary, tca, max_propagation_hours=240.0)
                 s_pos = propagate_single(secondary, tca, max_propagation_hours=240.0)
 
-                rel_vel = np.linalg.norm(
-                    np.array(p_pos.teme_velocity_km_s) - np.array(s_pos.teme_velocity_km_s)
-                )
+                rel_vel = dist(p_pos.teme_velocity_km_s, s_pos.teme_velocity_km_s)
 
                 events.append(
                     ConjunctionEvent(
@@ -158,7 +155,7 @@ def screen_pairwise(
                         secondary_norad_id=secondary.norad_id,
                         tca=tca,
                         miss_distance_km=miss_km,
-                        relative_velocity_km_s=float(rel_vel),
+                        relative_velocity_km_s=rel_vel,
                         primary_position=p_pos,
                         secondary_position=s_pos,
                     )

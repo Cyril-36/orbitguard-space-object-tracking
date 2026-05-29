@@ -65,7 +65,7 @@ def _parse_bstar(line1: str) -> float:
     exp_str = s[-2:]
     mantissa = float(f"0.{mantissa_str}")
     exponent = int(exp_str)
-    return sign * mantissa * (10**exponent)
+    return sign * mantissa * (10.0**exponent)
 
 
 def parse_tle(name: str, line1: str, line2: str) -> TLERecord:

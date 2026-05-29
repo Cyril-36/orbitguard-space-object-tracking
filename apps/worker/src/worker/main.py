@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -86,26 +87,29 @@ async def fetch_and_store_weather() -> None:
 def _load_candidate_tles(session: Session, limit: int) -> list[TLERecord]:
     """Return the newest TLE per object, up to limit objects, freshest first."""
     ranked = select(
-        TLERecordDB.id.label("id"),
+        col(TLERecordDB.id).label("id"),
         func.row_number()
         .over(
-            partition_by=TLERecordDB.norad_id,
+            partition_by=col(TLERecordDB.norad_id),
             order_by=(col(TLERecordDB.epoch).desc(), col(TLERecordDB.id).desc()),
         )
         .label("rank"),
     ).subquery()
-    rows = session.exec(
-        select(TLERecordDB)
-        .join(ranked, TLERecordDB.id == ranked.c.id)
-        .where(ranked.c.rank == 1)
-        .order_by(col(TLERecordDB.epoch).desc(), col(TLERecordDB.norad_id).asc())
-        .limit(limit)
-    ).all()
+    rows = cast(
+        list[TLERecordDB],
+        session.exec(
+            select(TLERecordDB)
+            .join(ranked, col(TLERecordDB.id) == ranked.c.id)
+            .where(ranked.c.rank == 1)
+            .order_by(col(TLERecordDB.epoch).desc(), col(TLERecordDB.norad_id).asc())
+            .limit(limit)
+        ).all(),
+    )
     return [db_record_to_tle(row) for row in rows]
 
 
 def _object_type(session: Session, norad_id: int) -> ObjectType:
-    obj = session.get(SpaceObject, norad_id)
+    obj = cast(SpaceObject | None, session.get(SpaceObject, norad_id))
     return obj.object_type if obj is not None else ObjectType.UNKNOWN
 
 
@@ -120,12 +124,12 @@ def _conjunction_exists(
         select(ConjunctionDB).where(
             or_(
                 and_(
-                    ConjunctionDB.primary_norad_id == event.primary_norad_id,
-                    ConjunctionDB.secondary_norad_id == event.secondary_norad_id,
+                    col(ConjunctionDB.primary_norad_id) == event.primary_norad_id,
+                    col(ConjunctionDB.secondary_norad_id) == event.secondary_norad_id,
                 ),
                 and_(
-                    ConjunctionDB.primary_norad_id == event.secondary_norad_id,
-                    ConjunctionDB.secondary_norad_id == event.primary_norad_id,
+                    col(ConjunctionDB.primary_norad_id) == event.secondary_norad_id,
+                    col(ConjunctionDB.secondary_norad_id) == event.primary_norad_id,
                 ),
             )
         )
