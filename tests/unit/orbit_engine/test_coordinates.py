@@ -54,8 +54,8 @@ class TestTemeToLla:
     def test_iss_altitude_range(self):
         """ISS-like position should give altitude ~350-450 km."""
         ts = datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
-        # Approximate ISS TEME position
-        teme = (4200.0, 3100.0, 3800.0)
+        # Approximate ISS TEME position (|r| ~6747 km -> ~376 km altitude)
+        teme = (4400.0, 3250.0, 3950.0)
         lat, lon, alt = teme_to_lla(teme, ts)
         assert 200.0 < alt < 600.0  # reasonable LEO range
         assert -90.0 <= lat <= 90.0
