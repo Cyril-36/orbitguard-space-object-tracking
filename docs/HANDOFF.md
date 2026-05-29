@@ -59,6 +59,38 @@ cd apps/web && pnpm install && pnpm dev   # http://localhost:3000
 
 ---
 
+## Workstream 0 — Phase 1 hardening (reach 9/10)
+
+An external review rated Phase 1 ~8.2/10. These gaps are **verified against the repo** and are
+the cheapest path to 9/10. Do these first; several unblock Workstreams A–D.
+
+1. **Enforce + fix mypy strict.** `[tool.mypy] strict=true` exists but nothing runs it
+   (`make lint` and pre-commit only run ruff). `uv run mypy packages apps tests` currently
+   reports ~137 errors (mostly missing test annotations + a `sqlmodel` stub/venv-resolution
+   gap). Fix: ensure mypy runs in the workspace venv (add `mypy` to the root `dev` group),
+   add per-test type annotations (or scope mypy to `packages apps` and relax `tests`), resolve
+   the sqlmodel import (it ships `py.typed`; confirm it's installed in the env mypy uses).
+   Then add mypy to `make lint` and the pre-commit hooks so it stays green.
+2. **Scheduled conjunction job (wire the scorer end-to-end).** The worker only fetches TLEs +
+   weather; nothing populates `ConjunctionDB`. Add `compute_and_store_conjunctions` to
+   `apps/worker/src/worker/main.py`: load recent catalog TLEs, run `orbit_engine.screen_pairwise`
+   over a sensible candidate set, score each event with `ml_pipeline.scoring.rule_based.compute_rule_based_risk`,
+   and upsert into `ConjunctionDB` (dedup by primary/secondary/tca). Schedule it (e.g. every 12h)
+   after a TLE fetch. This makes `/conjunctions` return real data and connects the rule-based scorer.
+3. **`screen_pairwise` self-comparison guard.** In `packages/orbit_engine/src/orbit_engine/conjunction.py`,
+   skip pairs where `secondary.norad_id == primary.norad_id`. NOTE: the unit test
+   `test_identical_tle_detects_conjunction` currently relies on self-screening (miss≈0) — update it
+   to screen two *distinct* objects, or add an explicit `allow_self=False` param and keep a dedicated
+   test for the degenerate case.
+4. **CelesTrak fallback / offline seed.** CelesTrak may HTTP 403 some IPs/user-agents. Bundle a
+   small sample `*.tle` file in `data_pipeline` and have the fetcher fall back to it on
+   403/network error. This also gives Workstream A an offline `make seed`.
+5. **Frontend status (correct the record).** The design is fully ported (not a skeleton). Remaining
+   frontend gaps are: (a) wire live API — Workstream A; (b) optional CesiumJS globe swap — Workstream A optional.
+6. **Docker + CI** — Workstream D (also raises the production-readiness score).
+
+---
+
 ## Workstream A — Wire the frontend to the live API
 
 **Goal:** screens read real data from the FastAPI backend, falling back to mock data when the
