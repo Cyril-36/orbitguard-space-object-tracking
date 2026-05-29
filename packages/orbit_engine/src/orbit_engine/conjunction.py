@@ -89,6 +89,7 @@ def screen_pairwise(
     window: PropagationWindow,
     threshold_km: float = 10.0,
     coarse_buffer_km: float = 500.0,
+    allow_self: bool = False,
 ) -> list[ConjunctionEvent]:
     """Screen one object against many for close approaches.
 
@@ -108,6 +109,10 @@ def screen_pairwise(
     events: list[ConjunctionEvent] = []
 
     for secondary in secondaries:
+        # Skip self-comparison unless explicitly requested
+        if not allow_self and secondary.norad_id == primary.norad_id:
+            continue
+
         # Step 1: Altitude filter
         if not altitude_filter(primary, secondary):
             continue

@@ -1,8 +1,9 @@
+import dataclasses
 from datetime import timedelta
 
 import pytest
 from orbit_engine.conjunction import altitude_filter, screen_pairwise
-from orbit_engine.models import ConjunctionEvent, PropagationWindow, TLERecord
+from orbit_engine.models import PropagationWindow, TLERecord
 from orbit_engine.tle_parser import parse_tle
 
 from tests.conftest import ISS_TLE_LINE1, ISS_TLE_LINE2, ISS_TLE_NAME
@@ -38,8 +39,8 @@ class TestAltitudeFilter:
 
 
 class TestScreenPairwise:
-    def test_identical_tle_detects_conjunction(self, iss_tle: TLERecord):
-        """Screening an object against itself should always detect a conjunction (miss=0)."""
+    def test_self_screen_skipped_by_default(self, iss_tle: TLERecord):
+        """By default an object must not be screened against itself."""
         window = PropagationWindow(
             start=iss_tle.epoch,
             end=iss_tle.epoch + timedelta(minutes=30),
@@ -51,7 +52,42 @@ class TestScreenPairwise:
             window=window,
             threshold_km=10.0,
         )
+        assert events == []
+
+    def test_self_screen_allowed_with_flag(self, iss_tle: TLERecord):
+        """The degenerate self-comparison still works when explicitly allowed."""
+        window = PropagationWindow(
+            start=iss_tle.epoch,
+            end=iss_tle.epoch + timedelta(minutes=30),
+            step_seconds=60,
+        )
+        events = screen_pairwise(
+            primary=iss_tle,
+            secondaries=[iss_tle],
+            window=window,
+            threshold_km=10.0,
+            allow_self=True,
+        )
         assert len(events) >= 1
+        assert events[0].miss_distance_km == pytest.approx(0.0, abs=0.01)
+
+    def test_distinct_objects_detect_conjunction(self, iss_tle: TLERecord):
+        """Two distinct objects on the same orbit detect a conjunction (miss=0)."""
+        clone = dataclasses.replace(iss_tle, norad_id=99001, name="ISS CLONE")
+        window = PropagationWindow(
+            start=iss_tle.epoch,
+            end=iss_tle.epoch + timedelta(minutes=30),
+            step_seconds=60,
+        )
+        events = screen_pairwise(
+            primary=iss_tle,
+            secondaries=[clone],
+            window=window,
+            threshold_km=10.0,
+        )
+        assert len(events) >= 1
+        assert events[0].primary_norad_id == 25544
+        assert events[0].secondary_norad_id == 99001
         assert events[0].miss_distance_km == pytest.approx(0.0, abs=0.01)
 
     def test_empty_secondaries(self, iss_tle: TLERecord):
@@ -67,20 +103,3 @@ class TestScreenPairwise:
             threshold_km=10.0,
         )
         assert events == []
-
-    def test_returns_conjunction_events(self, iss_tle: TLERecord):
-        window = PropagationWindow(
-            start=iss_tle.epoch,
-            end=iss_tle.epoch + timedelta(minutes=10),
-            step_seconds=60,
-        )
-        events = screen_pairwise(
-            primary=iss_tle,
-            secondaries=[iss_tle],
-            window=window,
-            threshold_km=10.0,
-        )
-        for event in events:
-            assert isinstance(event, ConjunctionEvent)
-            assert event.primary_norad_id == 25544
-            assert event.secondary_norad_id == 25544
