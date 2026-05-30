@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from orbit_engine.exceptions import PropagationValidityError
+from orbit_engine.exceptions import NaiveDatetimeError, PropagationValidityError
 from shared.schemas.orbits import (
     BatchPositionRequest,
     BatchPositionResponse,
@@ -35,11 +35,11 @@ def position(
 ) -> PositionResponse:
     try:
         return get_position(session, norad_id, at)
+    except NaiveDatetimeError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     except PropagationValidityError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     except ValueError as e:
-        if "must be UTC-aware" in str(e):
-            raise HTTPException(status_code=422, detail=str(e)) from e
         raise HTTPException(status_code=404, detail=str(e)) from e
 
 
@@ -51,6 +51,17 @@ def trajectory(
     step_seconds: int = Query(60, ge=30, description="Step in seconds (min 30)"),
     session: Session = Depends(get_db),
 ) -> TrajectoryResponse:
+    if start.tzinfo is None:
+        raise HTTPException(
+            status_code=422,
+            detail=f"start datetime must be UTC-aware, got naive: {start}",
+        )
+    if end.tzinfo is None:
+        raise HTTPException(
+            status_code=422,
+            detail=f"end datetime must be UTC-aware, got naive: {end}",
+        )
+
     max_days = settings.max_trajectory_days
     if (end - start).total_seconds() > max_days * 86400:
         raise HTTPException(
@@ -66,9 +77,9 @@ def trajectory(
 
     try:
         return get_trajectory(session, norad_id, start, end, step_seconds)
+    except NaiveDatetimeError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     except PropagationValidityError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     except ValueError as e:
-        if "must be UTC-aware" in str(e):
-            raise HTTPException(status_code=422, detail=str(e)) from e
         raise HTTPException(status_code=404, detail=str(e)) from e

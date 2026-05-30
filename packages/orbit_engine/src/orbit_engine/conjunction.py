@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 from math import dist, pi, pow
 
@@ -163,8 +164,6 @@ def screen_pairwise(
                         )
                     )
         except (OrbitDecayedError, PropagationValidityError) as exc:
-            import logging
-
             logging.getLogger("orbitguard.conjunction").warning(
                 f"Skipping secondary satellite {secondary.norad_id} during screening: {exc}"
             )

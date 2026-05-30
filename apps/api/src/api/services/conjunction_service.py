@@ -10,30 +10,15 @@ from sqlalchemy.orm import aliased
 from sqlmodel import Session, col, select
 
 
-def get_conjunctions(
-    session: Session,
-    page: int = 1,
-    per_page: int = 50,
-    risk_level: str | None = None,
-    norad_id: int | None = None,
-) -> PaginatedResponse[ConjunctionResponse]:
-    primary_so = aliased(SpaceObject, name="primary_so")
-    secondary_so = aliased(SpaceObject, name="secondary_so")
-
-    query = (
-        select(  # type: ignore[call-overload]
-            ConjunctionDB.id,
-            ConjunctionDB.primary_norad_id,
-            ConjunctionDB.secondary_norad_id,
+def _conjunction_with_names_statement(
+    primary_so: Any,
+    secondary_so: Any,
+) -> Any:
+    return (
+        select(
+            ConjunctionDB,
             func.coalesce(primary_so.name, "").label("primary_name"),
             func.coalesce(secondary_so.name, "").label("secondary_name"),
-            ConjunctionDB.tca,
-            ConjunctionDB.miss_distance_km,
-            ConjunctionDB.relative_velocity_km_s,
-            ConjunctionDB.risk_score,
-            ConjunctionDB.risk_level,
-            ConjunctionDB.source,
-            ConjunctionDB.computed_at,
         )
         .join(
             primary_so,
@@ -46,6 +31,38 @@ def get_conjunctions(
             isouter=True,
         )
     )
+
+
+def _to_conjunction_response(
+    conj: ConjunctionDB, primary_name: str, secondary_name: str
+) -> ConjunctionResponse:
+    return ConjunctionResponse(
+        id=conj.id,  # type: ignore[arg-type]
+        primary_norad_id=conj.primary_norad_id,
+        secondary_norad_id=conj.secondary_norad_id,
+        primary_name=primary_name,
+        secondary_name=secondary_name,
+        tca=conj.tca,
+        miss_distance_km=conj.miss_distance_km,
+        relative_velocity_km_s=conj.relative_velocity_km_s,
+        risk_score=conj.risk_score,
+        risk_level=conj.risk_level,
+        source=conj.source,
+        computed_at=conj.computed_at,
+    )
+
+
+def get_conjunctions(
+    session: Session,
+    page: int = 1,
+    per_page: int = 50,
+    risk_level: str | None = None,
+    norad_id: int | None = None,
+) -> PaginatedResponse[ConjunctionResponse]:
+    primary_so = aliased(SpaceObject, name="primary_so")
+    secondary_so = aliased(SpaceObject, name="secondary_so")
+
+    query = _conjunction_with_names_statement(primary_so, secondary_so)
 
     if risk_level:
         levels = [r.strip() for r in risk_level.split(",")]
@@ -63,7 +80,7 @@ def get_conjunctions(
     query = query.offset((page - 1) * per_page).limit(per_page)
     results = session.exec(query).all()
 
-    items = [ConjunctionResponse.model_validate(r) for r in results]
+    items = [_to_conjunction_response(conj, p_name, s_name) for conj, p_name, s_name in results]
     total_pages = (total + per_page - 1) // per_page
 
     return PaginatedResponse(
@@ -75,36 +92,16 @@ def get_conjunctions(
     )
 
 
-def get_conjunction_by_id(session: Session, conjunction_id: int) -> Any | None:
+def get_conjunction_by_id(session: Session, conjunction_id: int) -> ConjunctionResponse | None:
     primary_so = aliased(SpaceObject, name="primary_so")
     secondary_so = aliased(SpaceObject, name="secondary_so")
 
-    query = (
-        select(  # type: ignore[call-overload]
-            ConjunctionDB.id,
-            ConjunctionDB.primary_norad_id,
-            ConjunctionDB.secondary_norad_id,
-            func.coalesce(primary_so.name, "").label("primary_name"),
-            func.coalesce(secondary_so.name, "").label("secondary_name"),
-            ConjunctionDB.tca,
-            ConjunctionDB.miss_distance_km,
-            ConjunctionDB.relative_velocity_km_s,
-            ConjunctionDB.risk_score,
-            ConjunctionDB.risk_level,
-            ConjunctionDB.source,
-            ConjunctionDB.computed_at,
-        )
-        .join(
-            primary_so,
-            ConjunctionDB.primary_norad_id == primary_so.norad_id,
-            isouter=True,
-        )
-        .join(
-            secondary_so,
-            ConjunctionDB.secondary_norad_id == secondary_so.norad_id,
-            isouter=True,
-        )
-        .where(ConjunctionDB.id == conjunction_id)
+    query = _conjunction_with_names_statement(primary_so, secondary_so).where(
+        ConjunctionDB.id == conjunction_id
     )
 
-    return session.exec(query).first()
+    row = session.exec(query).first()
+    if row is None:
+        return None
+    conj, primary_name, secondary_name = row
+    return _to_conjunction_response(conj, primary_name, secondary_name)

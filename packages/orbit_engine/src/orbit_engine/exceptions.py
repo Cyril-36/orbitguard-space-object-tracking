@@ -27,3 +27,7 @@ class OrbitDecayedError(OrbitEngineError):
         super().__init__(
             f"SGP4 error code {error_code} for NORAD {norad_id} — orbit may have decayed"
         )
+
+
+class NaiveDatetimeError(ValueError):
+    """Raised when a timezone-naive datetime is passed to a timezone-aware interface."""

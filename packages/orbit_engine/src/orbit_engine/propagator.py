@@ -5,14 +5,14 @@ from datetime import UTC, datetime, timedelta
 from sgp4.api import WGS72, Satrec, jday
 
 from orbit_engine.coordinates import itrs_to_lla, teme_to_itrs
-from orbit_engine.exceptions import OrbitDecayedError, PropagationValidityError
+from orbit_engine.exceptions import NaiveDatetimeError, OrbitDecayedError, PropagationValidityError
 from orbit_engine.models import PositionResult, PropagationWindow, TLERecord
 
 
 def _normalize_utc(ts: datetime) -> datetime:
     """Ensure datetime is timezone-aware and normalize it to UTC."""
     if ts.tzinfo is None:
-        raise ValueError(f"datetime must be UTC-aware, got naive: {ts}")
+        raise NaiveDatetimeError(f"datetime must be UTC-aware, got naive: {ts}")
     return ts.astimezone(UTC)
 
 

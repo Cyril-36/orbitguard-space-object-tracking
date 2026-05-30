@@ -27,4 +27,4 @@ def get_conjunction(conjunction_id: int, session: Session = Depends(get_db)) -> 
     result = get_conjunction_by_id(session, conjunction_id)
     if result is None:
         raise HTTPException(status_code=404, detail=f"Conjunction {conjunction_id} not found")
-    return ConjunctionResponse.model_validate(result)
+    return result

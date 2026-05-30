@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from datetime import UTC, datetime, timedelta
 from typing import cast
 
@@ -144,12 +145,15 @@ def _conjunction_exists(
     event: ConjunctionEvent,
     tolerance_seconds: float = 60.0,
 ) -> bool:
-    """Deduplicate by unordered object pair and a TCA tolerance window."""
+    # NOTE: SQLite does not store timezone information in timestamp columns, so we normalize
+    # TCA to a naive UTC datetime to ensure correct database index scans and range comparisons.
+    # TODO (Workstream D): Enforce timezone-normalized UTC writes or migrate to timezone-aware
+    # columns when moving to PostgreSQL.
     event_tca = event.tca.replace(tzinfo=None) if event.tca.tzinfo else event.tca
     tca_min = event_tca - timedelta(seconds=tolerance_seconds)
     tca_max = event_tca + timedelta(seconds=tolerance_seconds)
 
-    rows = session.exec(
+    record = session.exec(
         select(ConjunctionDB)
         .where(
             or_(
@@ -165,9 +169,9 @@ def _conjunction_exists(
         )
         .where(ConjunctionDB.tca >= tca_min)
         .where(ConjunctionDB.tca <= tca_max)
-    ).all()
+    ).first()
 
-    return len(rows) > 0
+    return record is not None
 
 
 def compute_and_store_conjunctions(
@@ -183,8 +187,6 @@ def compute_and_store_conjunctions(
     logger.info("Starting conjunction screening job")
     engine = engine or get_engine()
     now = reference_time or datetime.now(UTC)
-
-    import os
 
     if step_seconds is None:
         step_seconds = int(os.getenv("ORBITGUARD_SCREENING_STEP", "60"))

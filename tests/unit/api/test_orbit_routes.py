@@ -154,3 +154,15 @@ class TestTrajectory:
             },
         )
         assert response.status_code == 422
+
+    def test_naive_datetime_returns_422_trajectory(self, client, seeded_db):
+        response = client.get(
+            "/api/v1/orbits/25544/trajectory",
+            params={
+                "start": "2008-09-20T12:30:00",
+                "end": "2008-09-20T12:40:00Z",
+                "step_seconds": 60,
+            },
+        )
+        assert response.status_code == 422
+        assert "must be UTC-aware" in response.json()["detail"]
