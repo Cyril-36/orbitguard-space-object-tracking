@@ -4,11 +4,18 @@ from datetime import UTC, datetime
 from typing import cast
 
 import numpy as np
+from orbit_engine.exceptions import PropagationValidityError
 from orbit_engine.models import PropagationWindow
 from orbit_engine.propagator import propagate_single, propagate_window
 from orbit_engine.tle_parser import parse_tle
 from shared.database.models import SpaceObject, TLERecordDB
-from shared.schemas.orbits import PositionResponse, TrajectoryPoint, TrajectoryResponse
+from shared.schemas.orbits import (
+    BatchPositionError,
+    BatchPositionResponse,
+    PositionResponse,
+    TrajectoryPoint,
+    TrajectoryResponse,
+)
 from sqlmodel import Session, col, select
 
 
@@ -58,6 +65,26 @@ def get_position(
         tle_age_hours=round(tle_age_hours, 1),
         tle_staleness_warning=tle_age_hours > 48.0,
     )
+
+
+def get_batch_positions(
+    session: Session,
+    norad_ids: list[int],
+    at: datetime | None = None,
+) -> BatchPositionResponse:
+    """Get positions for many objects, returning per-object errors instead of failing the batch."""
+    positions: list[PositionResponse] = []
+    errors: list[BatchPositionError] = []
+
+    for norad_id in dict.fromkeys(norad_ids):
+        try:
+            positions.append(get_position(session, norad_id, at))
+        except PropagationValidityError as exc:
+            errors.append(BatchPositionError(norad_id=norad_id, status_code=422, detail=str(exc)))
+        except ValueError as exc:
+            errors.append(BatchPositionError(norad_id=norad_id, status_code=404, detail=str(exc)))
+
+    return BatchPositionResponse(positions=positions, errors=errors)
 
 
 def get_trajectory(

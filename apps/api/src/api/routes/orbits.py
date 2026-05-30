@@ -4,14 +4,27 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from orbit_engine.exceptions import PropagationValidityError
-from shared.schemas.orbits import PositionResponse, TrajectoryResponse
+from shared.schemas.orbits import (
+    BatchPositionRequest,
+    BatchPositionResponse,
+    PositionResponse,
+    TrajectoryResponse,
+)
 from sqlmodel import Session
 
 from api.config import settings
 from api.dependencies import get_db
-from api.services.orbit_service import get_position, get_trajectory
+from api.services.orbit_service import get_batch_positions, get_position, get_trajectory
 
 router = APIRouter(prefix="/api/v1/orbits", tags=["orbits"])
+
+
+@router.post("/positions", response_model=BatchPositionResponse)
+def batch_positions(
+    payload: BatchPositionRequest,
+    session: Session = Depends(get_db),
+) -> BatchPositionResponse:
+    return get_batch_positions(session, payload.norad_ids, payload.at)
 
 
 @router.get("/{norad_id}/position", response_model=PositionResponse)

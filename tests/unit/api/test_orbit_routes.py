@@ -81,6 +81,46 @@ class TestPosition:
         assert response.status_code == 404
 
 
+class TestBatchPositions:
+    def test_batch_positions_returns_positions_and_per_object_errors(self, client, seeded_db):
+        response = client.post(
+            "/api/v1/orbits/positions",
+            json={
+                "norad_ids": [25544, 99999],
+                "at": "2008-09-20T13:00:00Z",
+            },
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert [row["norad_id"] for row in data["positions"]] == [25544]
+        assert data["positions"][0]["name"] == "ISS (ZARYA)"
+        assert 350 < data["positions"][0]["altitude_km"] < 450
+        assert data["errors"] == [
+            {
+                "norad_id": 99999,
+                "status_code": 404,
+                "detail": "Satellite 99999 not found",
+            }
+        ]
+
+    def test_batch_positions_reports_stale_tle_errors_per_object(self, client, seeded_db):
+        response = client.post(
+            "/api/v1/orbits/positions",
+            json={
+                "norad_ids": [25544],
+                "at": "2026-05-30T07:00:00Z",
+            },
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["positions"] == []
+        assert data["errors"][0]["norad_id"] == 25544
+        assert data["errors"][0]["status_code"] == 422
+        assert "exceeding 168h limit" in data["errors"][0]["detail"]
+
+
 class TestTrajectory:
     def test_trajectory_returns_points(self, client, seeded_db):
         response = client.get(
