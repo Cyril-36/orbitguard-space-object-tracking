@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from collections.abc import Generator
 from functools import lru_cache
+from importlib import import_module
 from typing import Any
 
 from sqlalchemy import event
@@ -44,6 +45,7 @@ def get_engine() -> Engine:
 
 def create_db_and_tables() -> None:
     """Create all tables defined by SQLModel metadata."""
+    import_module("shared.database.models")
     SQLModel.metadata.create_all(get_engine())
 
 

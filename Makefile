@@ -41,5 +41,6 @@ compute-conjunctions:
 	uv run python -c "from worker.main import compute_and_store_conjunctions; print('stored', compute_and_store_conjunctions())"
 
 seed:
+	uv run python -c "from shared.database.engine import create_db_and_tables; create_db_and_tables()"
 	uv run python -c "import asyncio; from worker.main import fetch_and_store_tles; asyncio.run(fetch_and_store_tles())"
 	uv run python -c "from worker.main import compute_and_store_conjunctions; print('stored', compute_and_store_conjunctions())"
