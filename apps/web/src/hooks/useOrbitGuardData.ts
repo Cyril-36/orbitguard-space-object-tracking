@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { buildOrbitGuardData } from '../lib/apiAdapter'
 import { OG } from '../lib/mockData'
 import type { OGData } from '../lib/mockData'
-import { conjunctionsApi, orbitsApi, satellitesApi, weatherApi } from '../services/api'
+import { conjunctionsApi, satellitesApi, weatherApi } from '../services/api'
+import { useBatchPositions } from './useBatchPositions'
 
 const STALE_TIME_MS = 60_000
 const REFRESH_MS = 120_000
@@ -59,24 +60,10 @@ export function useOrbitGuardData(): OrbitGuardDataState {
   })
 
   const positionIds = (satellites.data?.items ?? [])
-    .filter(satellite => satellite.latest_tle_epoch)
     .slice(0, POSITION_SAMPLE_SIZE)
     .map(satellite => satellite.norad_id)
 
-  const positions = useQuery({
-    queryKey: ['orbitguard', 'positions', positionIds.join(',')],
-    queryFn: async () => {
-      const settled = await Promise.allSettled(
-        positionIds.map(noradId => orbitsApi.position(noradId).then(response => response.data)),
-      )
-
-      return settled.flatMap(result => (result.status === 'fulfilled' ? [result.value] : []))
-    },
-    enabled: positionIds.length > 0,
-    staleTime: STALE_TIME_MS,
-    refetchInterval: REFRESH_MS,
-    retry: 0,
-  })
+  const positions = useBatchPositions(positionIds)
 
   const error =
     satellites.error ??
@@ -94,7 +81,7 @@ export function useOrbitGuardData(): OrbitGuardDataState {
       conjunctions: conjunctions.data ?? null,
       currentWeather: currentWeather.data ?? null,
       weatherHistory: weatherHistory.data ?? [],
-      positions: positions.data ?? [],
+      positions: positions.data?.positions ?? [],
     })
   }, [
     conjunctions.data,

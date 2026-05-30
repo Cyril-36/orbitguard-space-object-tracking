@@ -62,6 +62,22 @@ export interface Position {
   tle_staleness_warning: boolean
 }
 
+export interface BatchPositionRequest {
+  norad_ids: number[]
+  at?: string
+}
+
+export interface BatchPositionError {
+  norad_id: number
+  status_code: number
+  detail: string
+}
+
+export interface BatchPositionResponse {
+  positions: Position[]
+  errors: BatchPositionError[]
+}
+
 export interface TrajectoryPoint {
   timestamp: string
   latitude_deg: number
@@ -106,6 +122,8 @@ export const weatherApi = {
 }
 
 export const orbitsApi = {
+  batchPositions: (payload: BatchPositionRequest) =>
+    api.post<BatchPositionResponse>('/orbits/positions', payload),
   position: (noradId: number, at?: string) =>
     api.get<Position>(`/orbits/${noradId}/position`, { params: at ? { at } : undefined }),
   trajectory: (noradId: number, start: string, end: string, stepSeconds = 300) =>

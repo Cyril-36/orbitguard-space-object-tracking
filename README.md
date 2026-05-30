@@ -25,6 +25,10 @@ cp .env.example .env
 ### Run
 
 ```bash
+# One-time local demo seed: creates tables, loads TLEs, computes conjunctions.
+# If CelesTrak is unreachable, the worker uses the bundled offline sample TLEs.
+make seed
+
 # Terminal 1: API server
 make dev-api          # uvicorn on http://localhost:8000  (docs at /docs)
 
@@ -34,6 +38,13 @@ make dev-worker
 # Terminal 3: Frontend
 make dev-web          # Vite dev server on http://localhost:3000
 ```
+
+The frontend runs in **Live API** mode when `/api/v1` responds with satellite
+data from the FastAPI service. If the API is offline, empty, or temporarily
+unreachable, it switches to a **Mock fallback** dataset so the UI remains
+demoable without fabricating live telemetry. Live satellite positions are loaded
+through `POST /api/v1/orbits/positions`, which batches the visible NORAD IDs and
+returns per-object errors for stale or invalid TLEs.
 
 ### Test
 
@@ -50,7 +61,7 @@ uv run pytest -m live # live tests that hit real external APIs (network required
 apps/
   api/             FastAPI backend (satellite, orbit, conjunction, weather routes)
   worker/          ETL scheduler (CelesTrak TLEs, NOAA space weather)
-  web/             React + Vite + TanStack Query skeleton (full UI pending design)
+  web/             React + Vite mission-control UI wired to the live API with mock fallback
 packages/
   orbit_engine/    Pure orbital mechanics — SGP4 propagation, TEME->ITRS->LLA, conjunctions
   data_pipeline/   Data fetching (CelesTrak, NOAA) and transforms
@@ -65,7 +76,7 @@ shared virtual environment is created by `uv sync --all-packages`.
 ## Tech Stack
 
 Python 3.11 · FastAPI · SQLModel · SGP4 · Astropy · APScheduler ·
-React 18 · Vite · TypeScript · TailwindCSS · TanStack Query ·
+React 19 · Vite · TypeScript · TailwindCSS · TanStack Query ·
 pytest · ruff · pre-commit
 
 ## Database
@@ -77,10 +88,11 @@ pytest · ruff · pre-commit
 
 - **CelesTrak access:** the public CelesTrak API may return HTTP 403 for requests
   from some IPs or without a recognized User-Agent. The live test
-  (`pytest -m live`) and the ETL worker depend on outbound access to celestrak.org.
-- **Frontend is a skeleton:** only a dashboard stat-card placeholder exists. The full
-  UI (3D globe via CesiumJS, charts, conjunction detail) is implemented after the
-  design prototype is provided.
+  (`pytest -m live`) depends on outbound access to celestrak.org. Local demos can
+  still run because the worker has a bundled offline TLE fallback.
+- **Live position freshness:** batch position responses include per-object errors
+  when a TLE is stale, missing, or invalid. The frontend shows valid positions and
+  keeps neutral coordinates for objects whose live position cannot be propagated.
 - **ML is rule-based:** conjunction risk is scored with a transparent weighted
   heuristic. XGBoost, LSTM residual correction, SHAP, and Monte Carlo come in
   Phases 2-3.
@@ -89,7 +101,7 @@ pytest · ruff · pre-commit
 
 | Phase | Scope |
 |-------|-------|
-| 1 (done) | Monorepo, orbit engine, data pipeline, DB, API, rule-based scoring, React skeleton |
+| 1 (done) | Monorepo, orbit engine, data pipeline, DB, API, rule-based scoring, live-wired React dashboard |
 | 2 | XGBoost risk classifier, Isolation Forest anomalies, MLflow, SHAP |
 | 3 | LSTM residual correction, Monte Carlo, full CesiumJS dashboard |
 | 4 | Docker, CI/CD, free-tier deployment |
