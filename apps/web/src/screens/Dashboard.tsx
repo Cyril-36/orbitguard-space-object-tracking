@@ -21,8 +21,9 @@ export function Dashboard({ data, nav, onRunScreening }: DashboardProps) {
   const trendTotal = O.conjTrend.reduce((sum, point) => sum + point.total, 0);
   const trendHigh = O.conjTrend.reduce((sum, point) => sum + point.high, 0);
   const trendCritical = O.conjTrend.reduce((sum, point) => sum + point.critical, 0);
+  const screenedRiskObjects = O.riskDist.reduce((sum, entry) => sum + entry.count, 0);
   const catalogCenter =
-    O.counts.tracked >= 1000 ? f.int(O.counts.tracked).split(',')[0] + 'k' : f.int(O.counts.tracked);
+    screenedRiskObjects >= 1000 ? f.int(screenedRiskObjects).split(',')[0] + 'k' : f.int(screenedRiskObjects);
 
   return (
     <div className="page">

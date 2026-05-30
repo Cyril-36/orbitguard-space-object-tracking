@@ -41,9 +41,7 @@ function numberFromDate(value: string | null | undefined, fallback: number): num
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
-function objectFromSatellite(satellite: Satellite, index: number, position?: Position): SpaceObject {
-  const fallback = OG.objects[index % OG.objects.length]
-  const riskSeed = ((satellite.norad_id * 9301 + 49297) % 233280) / 233280
+function objectFromSatellite(satellite: Satellite, position?: Position): SpaceObject {
   const type = TYPE_LABELS[satellite.object_type] ?? 'Unknown'
 
   return {
@@ -52,17 +50,17 @@ function objectFromSatellite(satellite: Satellite, index: number, position?: Pos
     name: satellite.name,
     type,
     orbit: satellite.orbit_class,
-    country: satellite.country || fallback.country,
-    operator: fallback.operator,
-    lat: position?.latitude_deg ?? fallback.lat,
-    lon: position?.longitude_deg ?? fallback.lon,
-    alt: position?.altitude_km ?? fallback.alt,
-    vel: position?.velocity_km_s ?? fallback.vel,
-    incl: fallback.incl,
-    risk: Math.max(0.02, Math.min(0.98, riskSeed * 0.65)),
+    country: satellite.country || 'UNKNOWN',
+    operator: '—',
+    lat: position?.latitude_deg ?? 0,
+    lon: position?.longitude_deg ?? 0,
+    alt: position?.altitude_km ?? 0,
+    vel: position?.velocity_km_s ?? 0,
+    incl: 0,
+    risk: 0,
     anomaly: false,
-    launched: satellite.launch_date ? Number(satellite.launch_date.slice(0, 4)) : fallback.launched,
-    epoch: numberFromDate(satellite.latest_tle_epoch, fallback.epoch),
+    launched: satellite.launch_date ? Number(satellite.launch_date.slice(0, 4)) : 0,
+    epoch: numberFromDate(satellite.latest_tle_epoch, 0),
   }
 }
 
@@ -119,7 +117,7 @@ function conjunctionFromApi(
     missKm: conjunction.miss_distance_km,
     relVel: conjunction.relative_velocity_km_s,
     tca: numberFromDate(conjunction.tca, Date.now()),
-    pc: conjunction.risk_score * 1e-3,
+    pc: 0,
     orbit: primary.orbit,
     screened: conjunction.source === 'computed',
   }
@@ -129,6 +127,7 @@ function countsFrom(
   summary: SatelliteSummary | null,
   objects: SpaceObject[],
   conjunctions: UIConjunction[],
+  conjunctionTotal?: number,
 ): OGCounts {
   const payloads = objects.filter(object => object.type === 'Payload').length
   const debris = objects.filter(object => object.type === 'Debris').length
@@ -139,13 +138,13 @@ function countsFrom(
     payloads: summary?.by_type.PAYLOAD ?? payloads,
     debris: summary?.by_type.DEBRIS ?? debris,
     rocketBodies: summary?.by_type.ROCKET_BODY ?? rocketBodies,
-    activeConj: conjunctions.length,
+    activeConj: conjunctionTotal ?? conjunctions.length,
     criticalConj: conjunctions.filter(conjunction => conjunction.level === 'CRITICAL').length,
     highConj: conjunctions.filter(conjunction => conjunction.level === 'HIGH').length,
   }
 }
 
-function riskDistFrom(objects: SpaceObject[], total: number): RiskDistEntry[] {
+function riskDistFrom(objects: SpaceObject[]): RiskDistEntry[] {
   const distribution: Record<RiskLevel, number> = {
     LOW: 0,
     MEDIUM: 0,
@@ -157,10 +156,9 @@ function riskDistFrom(objects: SpaceObject[], total: number): RiskDistEntry[] {
     distribution[riskLevel(object.risk)] += 1
   })
 
-  const scale = objects.length > 0 ? total / objects.length : 1
   return (Object.entries(distribution) as [RiskLevel, number][]).map(([level, count]) => ({
     level,
-    count: Math.round(count * scale),
+    count,
   }))
 }
 
@@ -182,8 +180,18 @@ function orbitBreakdownFrom(
 
 function conjTrendFrom(conjunctions: UIConjunction[], useFallbackTrend: boolean): ConjTrendPoint[] {
   if (conjunctions.length === 0 && useFallbackTrend) return OG.conjTrend
+  const now = Date.now()
+  const windowStart = now - 14 * 86_400_000
+  const windowEnd = now + 16 * 86_400_000
+  const hasCurrentWindowRows = conjunctions.some(
+    conjunction => conjunction.tca >= windowStart && conjunction.tca < windowEnd,
+  )
+  const anchor = hasCurrentWindowRows
+    ? now
+    : Math.max(...conjunctions.map(conjunction => conjunction.tca))
+
   return Array.from({ length: 30 }, (_, day) => {
-    const dayStart = Date.now() + (day - 14) * 86_400_000
+    const dayStart = anchor + (day - 14) * 86_400_000
     const dayEnd = dayStart + 86_400_000
     const rows = conjunctions.filter(
       conjunction => conjunction.tca >= dayStart && conjunction.tca < dayEnd,
@@ -211,8 +219,8 @@ export function buildOrbitGuardData(input: BuildOrbitGuardDataInput): OGData {
   if (!input.satellites || input.satellites.items.length === 0) return OG
 
   const positionsByNorad = new Map((input.positions ?? []).map(position => [position.norad_id, position]))
-  const objects: SpaceObject[] = input.satellites.items.map((satellite, index) =>
-    objectFromSatellite(satellite, index, positionsByNorad.get(satellite.norad_id)),
+  const objects: SpaceObject[] = input.satellites.items.map(satellite =>
+    objectFromSatellite(satellite, positionsByNorad.get(satellite.norad_id)),
   )
   const objectsByNorad = new Map(objects.map(object => [object.norad, object]))
 
@@ -234,8 +242,19 @@ export function buildOrbitGuardData(input: BuildOrbitGuardDataInput): OGData {
     ))
     .sort((left, right) => right.score - left.score)
   const displayedConjunctions = hasApiConjunctions ? apiConjunctions : OG.conjunctions
+  if (hasApiConjunctions) {
+    apiConjunctions.forEach(conjunction => {
+      conjunction.primary.risk = Math.max(conjunction.primary.risk, conjunction.score)
+      conjunction.secondary.risk = Math.max(conjunction.secondary.risk, conjunction.score)
+    })
+  }
 
-  const counts = countsFrom(input.satelliteSummary, objects, displayedConjunctions)
+  const counts = countsFrom(
+    input.satelliteSummary,
+    objects,
+    displayedConjunctions,
+    hasApiConjunctions ? input.conjunctions?.total : undefined,
+  )
   const total = counts.tracked || objects.length
 
   return {
@@ -245,7 +264,7 @@ export function buildOrbitGuardData(input: BuildOrbitGuardDataInput): OGData {
     conjunctions: displayedConjunctions,
     spaceWeather: weatherFromApi(input.currentWeather, input.weatherHistory),
     counts,
-    riskDist: riskDistFrom(objects, total),
+    riskDist: riskDistFrom(objects),
     orbitBreakdown: orbitBreakdownFrom(input.satelliteSummary, objects),
     conjTrend: conjTrendFrom(displayedConjunctions, !hasApiConjunctions),
     riskLevel,
