@@ -1,6 +1,15 @@
+from unittest.mock import AsyncMock
+
 import httpx
 import pytest
+from data_pipeline.sources import celestrak
 from data_pipeline.sources.celestrak import fetch_active_satellites, load_sample_tles
+
+
+@pytest.fixture(autouse=True)
+def _no_retry_sleep(monkeypatch):
+    """Zero out tenacity's exponential backoff so retry-exhausting tests stay fast."""
+    monkeypatch.setattr(celestrak.fetch_tle_group.retry, "sleep", AsyncMock())
 
 
 def test_load_sample_tles_returns_records():
@@ -33,6 +42,7 @@ async def test_fetch_falls_back_on_network_error():
         records = await fetch_active_satellites(client)
 
     assert len(records) >= 2
+    assert 25544 in {r.norad_id for r in records}
 
 
 @pytest.mark.asyncio
