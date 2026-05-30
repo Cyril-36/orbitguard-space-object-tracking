@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from typing import cast
+from typing import Any
 
-from shared.database.models import ConjunctionDB
+from shared.database.models import ConjunctionDB, SpaceObject
 from shared.schemas.common import PaginatedResponse
 from shared.schemas.conjunctions import ConjunctionResponse
 from sqlalchemy import func
+from sqlalchemy.orm import aliased
 from sqlmodel import Session, col, select
 
 
@@ -16,7 +17,35 @@ def get_conjunctions(
     risk_level: str | None = None,
     norad_id: int | None = None,
 ) -> PaginatedResponse[ConjunctionResponse]:
-    query = select(ConjunctionDB)
+    primary_so = aliased(SpaceObject, name="primary_so")
+    secondary_so = aliased(SpaceObject, name="secondary_so")
+
+    query = (
+        select(  # type: ignore[call-overload]
+            ConjunctionDB.id,
+            ConjunctionDB.primary_norad_id,
+            ConjunctionDB.secondary_norad_id,
+            func.coalesce(primary_so.name, "").label("primary_name"),
+            func.coalesce(secondary_so.name, "").label("secondary_name"),
+            ConjunctionDB.tca,
+            ConjunctionDB.miss_distance_km,
+            ConjunctionDB.relative_velocity_km_s,
+            ConjunctionDB.risk_score,
+            ConjunctionDB.risk_level,
+            ConjunctionDB.source,
+            ConjunctionDB.computed_at,
+        )
+        .join(
+            primary_so,
+            ConjunctionDB.primary_norad_id == primary_so.norad_id,
+            isouter=True,
+        )
+        .join(
+            secondary_so,
+            ConjunctionDB.secondary_norad_id == secondary_so.norad_id,
+            isouter=True,
+        )
+    )
 
     if risk_level:
         levels = [r.strip() for r in risk_level.split(",")]
@@ -46,5 +75,36 @@ def get_conjunctions(
     )
 
 
-def get_conjunction_by_id(session: Session, conjunction_id: int) -> ConjunctionDB | None:
-    return cast(ConjunctionDB | None, session.get(ConjunctionDB, conjunction_id))
+def get_conjunction_by_id(session: Session, conjunction_id: int) -> Any | None:
+    primary_so = aliased(SpaceObject, name="primary_so")
+    secondary_so = aliased(SpaceObject, name="secondary_so")
+
+    query = (
+        select(  # type: ignore[call-overload]
+            ConjunctionDB.id,
+            ConjunctionDB.primary_norad_id,
+            ConjunctionDB.secondary_norad_id,
+            func.coalesce(primary_so.name, "").label("primary_name"),
+            func.coalesce(secondary_so.name, "").label("secondary_name"),
+            ConjunctionDB.tca,
+            ConjunctionDB.miss_distance_km,
+            ConjunctionDB.relative_velocity_km_s,
+            ConjunctionDB.risk_score,
+            ConjunctionDB.risk_level,
+            ConjunctionDB.source,
+            ConjunctionDB.computed_at,
+        )
+        .join(
+            primary_so,
+            ConjunctionDB.primary_norad_id == primary_so.norad_id,
+            isouter=True,
+        )
+        .join(
+            secondary_so,
+            ConjunctionDB.secondary_norad_id == secondary_so.norad_id,
+            isouter=True,
+        )
+        .where(ConjunctionDB.id == conjunction_id)
+    )
+
+    return session.exec(query).first()

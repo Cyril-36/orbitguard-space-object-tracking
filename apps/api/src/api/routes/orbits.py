@@ -38,6 +38,8 @@ def position(
     except PropagationValidityError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     except ValueError as e:
+        if "must be UTC-aware" in str(e):
+            raise HTTPException(status_code=422, detail=str(e)) from e
         raise HTTPException(status_code=404, detail=str(e)) from e
 
 
@@ -67,4 +69,6 @@ def trajectory(
     except PropagationValidityError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     except ValueError as e:
+        if "must be UTC-aware" in str(e):
+            raise HTTPException(status_code=422, detail=str(e)) from e
         raise HTTPException(status_code=404, detail=str(e)) from e

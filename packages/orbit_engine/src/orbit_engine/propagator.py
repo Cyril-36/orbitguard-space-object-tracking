@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sgp4.api import WGS72, Satrec, jday
 
@@ -9,9 +9,11 @@ from orbit_engine.exceptions import OrbitDecayedError, PropagationValidityError
 from orbit_engine.models import PositionResult, PropagationWindow, TLERecord
 
 
-def _ensure_utc(ts: datetime) -> None:
+def _normalize_utc(ts: datetime) -> datetime:
+    """Ensure datetime is timezone-aware and normalize it to UTC."""
     if ts.tzinfo is None:
         raise ValueError(f"datetime must be UTC-aware, got naive: {ts}")
+    return ts.astimezone(UTC)
 
 
 def _tle_to_satrec(tle: TLERecord) -> Satrec:
@@ -26,6 +28,7 @@ def _propagate_sgp4(
 
     Raises OrbitDecayedError if SGP4 returns non-zero error code.
     """
+    # Assumes timestamp is already UTC (normalized)
     jd, fr = jday(
         timestamp.year,
         timestamp.month,
@@ -43,6 +46,30 @@ def _propagate_sgp4(
     return (position[0], position[1], position[2]), (velocity[0], velocity[1], velocity[2])
 
 
+def propagate_teme(
+    tle: TLERecord,
+    at: datetime,
+    max_propagation_hours: float = 168.0,
+) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+    """Propagate one satellite to one timestamp and return TEME vectors.
+
+    Returns:
+        ((x, y, z) in km, (vx, vy, vz) in km/s)
+    """
+    at = _normalize_utc(at)
+
+    tle_age_hours = abs((at - tle.epoch).total_seconds()) / 3600
+    if tle_age_hours > max_propagation_hours:
+        raise PropagationValidityError(
+            norad_id=tle.norad_id,
+            tle_age_hours=tle_age_hours,
+            max_hours=max_propagation_hours,
+        )
+
+    satrec = _tle_to_satrec(tle)
+    return _propagate_sgp4(satrec, at)
+
+
 def propagate_single(
     tle: TLERecord,
     at: datetime,
@@ -55,7 +82,7 @@ def propagate_single(
         OrbitDecayedError: if SGP4 returns non-zero error code
         ValueError: if datetime is not UTC-aware
     """
-    _ensure_utc(at)
+    at = _normalize_utc(at)
 
     tle_age_hours = abs((at - tle.epoch).total_seconds()) / 3600
     if tle_age_hours > max_propagation_hours:
@@ -90,14 +117,14 @@ def propagate_window(
     max_propagation_hours: float = 168.0,
 ) -> list[PositionResult]:
     """Propagate one satellite across a time window (inclusive of start and end)."""
-    _ensure_utc(window.start)
-    _ensure_utc(window.end)
+    start = _normalize_utc(window.start)
+    end = _normalize_utc(window.end)
 
     satrec = _tle_to_satrec(tle)
     results: list[PositionResult] = []
-    current = window.start
+    current = start
 
-    while current <= window.end:
+    while current <= end:
         tle_age_hours = abs((current - tle.epoch).total_seconds()) / 3600
         if tle_age_hours > max_propagation_hours:
             raise PropagationValidityError(
@@ -138,5 +165,5 @@ def propagate_batch(
     For heavy batches (>1000 objects), the caller should use
     ProcessPoolExecutor to parallelize across CPU cores.
     """
-    _ensure_utc(at)
+    at = _normalize_utc(at)
     return [propagate_single(tle, at, max_propagation_hours) for tle in tles]

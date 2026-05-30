@@ -80,6 +80,15 @@ class TestPosition:
         response = client.get("/api/v1/orbits/99999/position")
         assert response.status_code == 404
 
+    def test_naive_datetime_returns_422(self, client, seeded_db):
+        # Passing a naive datetime string (without Z or offset)
+        response = client.get(
+            "/api/v1/orbits/25544/position",
+            params={"at": "2008-09-20T13:00:00"},
+        )
+        assert response.status_code == 422
+        assert "must be UTC-aware" in response.json()["detail"]
+
 
 class TestBatchPositions:
     def test_batch_positions_returns_positions_and_per_object_errors(self, client, seeded_db):

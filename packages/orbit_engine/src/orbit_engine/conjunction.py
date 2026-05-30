@@ -5,8 +5,9 @@ from math import dist, pi, pow
 
 from scipy.optimize import minimize_scalar
 
+from orbit_engine.exceptions import OrbitDecayedError, PropagationValidityError
 from orbit_engine.models import ConjunctionEvent, PropagationWindow, TLERecord
-from orbit_engine.propagator import propagate_single
+from orbit_engine.propagator import propagate_single, propagate_teme
 
 # Gravitational parameter for approximate altitude calculation from mean motion
 _MU_EARTH_KM3_S2 = 398600.4418
@@ -50,9 +51,9 @@ def _distance_at_time(
     t: datetime,
 ) -> float:
     """Compute Euclidean distance in TEME between two objects at time t."""
-    p = propagate_single(primary_tle, t, max_propagation_hours=240.0)
-    s = propagate_single(secondary_tle, t, max_propagation_hours=240.0)
-    return dist(p.teme_position_km, s.teme_position_km)
+    pos_p, _ = propagate_teme(primary_tle, t, max_propagation_hours=240.0)
+    pos_s, _ = propagate_teme(secondary_tle, t, max_propagation_hours=240.0)
+    return dist(pos_p, pos_s)
 
 
 def find_tca(
@@ -116,49 +117,57 @@ def screen_pairwise(
         if not altitude_filter(primary, secondary):
             continue
 
-        # Step 2: Coarse time-step screening with large buffer
-        flagged_intervals: list[tuple[datetime, datetime]] = []
-        current = window.start
-        step = timedelta(seconds=window.step_seconds)
-        interval_start: datetime | None = None
+        try:
+            # Step 2: Coarse time-step screening with large buffer
+            flagged_intervals: list[tuple[datetime, datetime]] = []
+            current = window.start
+            step = timedelta(seconds=window.step_seconds)
+            interval_start: datetime | None = None
 
-        while current <= window.end:
-            distance_km = _distance_at_time(primary, secondary, current)
+            while current <= window.end:
+                distance_km = _distance_at_time(primary, secondary, current)
 
-            if distance_km < coarse_buffer_km:
-                if interval_start is None:
-                    interval_start = current - step if current > window.start else current
-            else:
-                if interval_start is not None:
-                    flagged_intervals.append((interval_start, current))
-                    interval_start = None
+                if distance_km < coarse_buffer_km:
+                    if interval_start is None:
+                        interval_start = current - step if current > window.start else current
+                else:
+                    if interval_start is not None:
+                        flagged_intervals.append((interval_start, current))
+                        interval_start = None
 
-            current += step
+                current += step
 
-        # Close any open interval
-        if interval_start is not None:
-            flagged_intervals.append((interval_start, window.end))
+            # Close any open interval
+            if interval_start is not None:
+                flagged_intervals.append((interval_start, window.end))
 
-        # Step 3: Refine TCA for each flagged interval
-        for t_start, t_end in flagged_intervals:
-            tca, miss_km = find_tca(primary, secondary, t_start, t_end)
+            # Step 3: Refine TCA for each flagged interval
+            for t_start, t_end in flagged_intervals:
+                tca, miss_km = find_tca(primary, secondary, t_start, t_end)
 
-            if miss_km <= threshold_km:
-                p_pos = propagate_single(primary, tca, max_propagation_hours=240.0)
-                s_pos = propagate_single(secondary, tca, max_propagation_hours=240.0)
+                if miss_km <= threshold_km:
+                    p_pos = propagate_single(primary, tca, max_propagation_hours=240.0)
+                    s_pos = propagate_single(secondary, tca, max_propagation_hours=240.0)
 
-                rel_vel = dist(p_pos.teme_velocity_km_s, s_pos.teme_velocity_km_s)
+                    rel_vel = dist(p_pos.teme_velocity_km_s, s_pos.teme_velocity_km_s)
 
-                events.append(
-                    ConjunctionEvent(
-                        primary_norad_id=primary.norad_id,
-                        secondary_norad_id=secondary.norad_id,
-                        tca=tca,
-                        miss_distance_km=miss_km,
-                        relative_velocity_km_s=rel_vel,
-                        primary_position=p_pos,
-                        secondary_position=s_pos,
+                    events.append(
+                        ConjunctionEvent(
+                            primary_norad_id=primary.norad_id,
+                            secondary_norad_id=secondary.norad_id,
+                            tca=tca,
+                            miss_distance_km=miss_km,
+                            relative_velocity_km_s=rel_vel,
+                            primary_position=p_pos,
+                            secondary_position=s_pos,
+                        )
                     )
-                )
+        except (OrbitDecayedError, PropagationValidityError) as exc:
+            import logging
+
+            logging.getLogger("orbitguard.conjunction").warning(
+                f"Skipping secondary satellite {secondary.norad_id} during screening: {exc}"
+            )
+            continue
 
     return events

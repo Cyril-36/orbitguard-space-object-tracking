@@ -35,6 +35,21 @@ def client(db_session):
 
 @pytest.fixture
 def seeded_db(db_session):
+    from shared.constants import ObjectType, OrbitClass
+    from shared.database.models import SpaceObject
+
+    obj_p = SpaceObject(
+        norad_id=25544,
+        name="ISS (ZARYA)",
+        object_type=ObjectType.PAYLOAD,
+        orbit_class=OrbitClass.LEO,
+    )
+    obj_s = SpaceObject(
+        norad_id=99999,
+        name="TEST DEBRIS",
+        object_type=ObjectType.DEBRIS,
+        orbit_class=OrbitClass.LEO,
+    )
     conj = ConjunctionDB(
         primary_norad_id=25544,
         secondary_norad_id=99999,
@@ -44,7 +59,7 @@ def seeded_db(db_session):
         risk_score=0.82,
         risk_level=RiskLevel.CRITICAL,
     )
-    db_session.add(conj)
+    db_session.add_all([obj_p, obj_s, conj])
     db_session.commit()
     return db_session
 
@@ -59,6 +74,9 @@ class TestListConjunctions:
         response = client.get("/api/v1/conjunctions")
         assert response.status_code == 200
         assert response.json()["total"] == 1
+        item = response.json()["items"][0]
+        assert item["primary_name"] == "ISS (ZARYA)"
+        assert item["secondary_name"] == "TEST DEBRIS"
 
     def test_filter_by_risk(self, client, seeded_db):
         response = client.get("/api/v1/conjunctions?risk_level=LOW")
@@ -73,6 +91,8 @@ class TestGetConjunction:
         response = client.get("/api/v1/conjunctions/1")
         assert response.status_code == 200
         assert response.json()["risk_level"] == "CRITICAL"
+        assert response.json()["primary_name"] == "ISS (ZARYA)"
+        assert response.json()["secondary_name"] == "TEST DEBRIS"
 
     def test_not_found(self, client):
         response = client.get("/api/v1/conjunctions/999")

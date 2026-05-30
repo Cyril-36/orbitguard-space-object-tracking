@@ -8,7 +8,7 @@ from typing import cast
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from data_pipeline.sources.celestrak import fetch_active_satellites
-from data_pipeline.sources.noaa import fetch_kp_index, kp_row_to_weather
+from data_pipeline.sources.noaa import fetch_f107_flux, fetch_kp_index, kp_row_to_weather
 from data_pipeline.transforms.tle_transform import (
     db_record_to_tle,
     tle_to_db_record,
@@ -67,18 +67,44 @@ async def fetch_and_store_weather() -> None:
 
     async with httpx.AsyncClient() as client:
         kp_data = await fetch_kp_index(client)
+        f107_data = await fetch_f107_flux(client)
+
+    f107_map = {}
+    for entry in f107_data:
+        try:
+            tag = entry.get("time_tag")
+            flux_val = entry.get("flux")
+            if tag and flux_val is not None:
+                ts = datetime.strptime(str(tag).split(".")[0], "%Y-%m-%dT%H:%M:%S").replace(
+                    tzinfo=UTC
+                )
+                f107_map[ts] = float(flux_val)
+        except Exception as e:
+            logger.warning(f"Failed to parse F10.7 entry: {entry}, error: {e}")
 
     with Session(engine) as session:
         stored = 0
         for row in kp_data[-24:]:  # Last 24 entries (3-hour intervals)
             weather = kp_row_to_weather(row)
             if weather is not None:
+                match_flux = None
+                best_diff = timedelta(hours=6)
+                for f_ts, flux in f107_map.items():
+                    diff = abs(weather.timestamp - f_ts)
+                    if diff < best_diff:
+                        match_flux = flux
+                        best_diff = diff
+                weather.f10_7_flux = match_flux
+
                 existing = session.exec(
                     select(SpaceWeather).where(SpaceWeather.timestamp == weather.timestamp)
                 ).first()
                 if existing is None:
                     session.add(weather)
                     stored += 1
+                else:
+                    if existing.f10_7_flux is None and weather.f10_7_flux is not None:
+                        existing.f10_7_flux = weather.f10_7_flux
 
         session.commit()
         logger.info(f"Stored {stored} new weather records")
@@ -119,9 +145,13 @@ def _conjunction_exists(
     tolerance_seconds: float = 60.0,
 ) -> bool:
     """Deduplicate by unordered object pair and a TCA tolerance window."""
-    event_tca = event.tca.replace(tzinfo=None)
+    event_tca = event.tca.replace(tzinfo=None) if event.tca.tzinfo else event.tca
+    tca_min = event_tca - timedelta(seconds=tolerance_seconds)
+    tca_max = event_tca + timedelta(seconds=tolerance_seconds)
+
     rows = session.exec(
-        select(ConjunctionDB).where(
+        select(ConjunctionDB)
+        .where(
             or_(
                 and_(
                     col(ConjunctionDB.primary_norad_id) == event.primary_norad_id,
@@ -133,14 +163,11 @@ def _conjunction_exists(
                 ),
             )
         )
+        .where(ConjunctionDB.tca >= tca_min)
+        .where(ConjunctionDB.tca <= tca_max)
     ).all()
 
-    for row in rows:
-        row_tca = row.tca.replace(tzinfo=None) if row.tca.tzinfo else row.tca
-        if abs((row_tca - event_tca).total_seconds()) <= tolerance_seconds:
-            return True
-
-    return False
+    return len(rows) > 0
 
 
 def compute_and_store_conjunctions(
@@ -150,11 +177,17 @@ def compute_and_store_conjunctions(
     window_hours: float = 24.0,
     threshold_km: float = 10.0,
     reference_time: datetime | None = None,
+    step_seconds: int | None = None,
 ) -> int:
     """Screen recent catalog TLEs, score events, and store new conjunctions."""
     logger.info("Starting conjunction screening job")
     engine = engine or get_engine()
     now = reference_time or datetime.now(UTC)
+
+    import os
+
+    if step_seconds is None:
+        step_seconds = int(os.getenv("ORBITGUARD_SCREENING_STEP", "60"))
 
     with Session(engine) as session:
         tles = _load_candidate_tles(session, candidate_limit)
@@ -166,7 +199,7 @@ def compute_and_store_conjunctions(
         window = PropagationWindow(
             start=newest_epoch,
             end=newest_epoch + timedelta(hours=window_hours),
-            step_seconds=300,
+            step_seconds=step_seconds,
         )
 
         stored = 0
@@ -233,8 +266,12 @@ def _build_scheduler(event_loop: asyncio.AbstractEventLoop) -> AsyncIOScheduler:
 
     scheduler.add_job(fetch_and_store_tles, "interval", hours=8, id="fetch_tles")
     scheduler.add_job(fetch_and_store_weather, "interval", hours=3, id="fetch_weather")
+
+    async def compute_conjunctions_job() -> None:
+        await asyncio.to_thread(compute_and_store_conjunctions)
+
     scheduler.add_job(
-        compute_and_store_conjunctions,
+        compute_conjunctions_job,
         "interval",
         hours=12,
         id="compute_conjunctions",

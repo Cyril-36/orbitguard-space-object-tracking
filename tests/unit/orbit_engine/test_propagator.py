@@ -52,6 +52,23 @@ class TestPropagateSingle:
         with pytest.raises((ValueError, TypeError)):
             propagate_single(iss_tle, naive)
 
+    def test_timezone_normalization_equivalence(self, iss_tle: TLERecord):
+        from datetime import timezone
+
+        at_utc = iss_tle.epoch + timedelta(hours=1)
+        # Convert to EST timezone (UTC-5)
+        est = timezone(timedelta(hours=-5))
+        at_est = at_utc.astimezone(est)
+
+        result_utc = propagate_single(iss_tle, at_utc)
+        result_est = propagate_single(iss_tle, at_est)
+
+        # Check coordinates and timestamp representation (normalized to UTC)
+        assert result_utc.teme_position_km == result_est.teme_position_km
+        assert result_utc.latitude_deg == result_est.latitude_deg
+        assert result_utc.longitude_deg == result_est.longitude_deg
+        assert result_utc.altitude_km == result_est.altitude_km
+
 
 class TestPropagateWindow:
     def test_returns_list_of_positions(self, iss_tle: TLERecord):

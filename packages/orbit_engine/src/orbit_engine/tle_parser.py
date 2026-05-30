@@ -22,9 +22,12 @@ def validate_tle(line1: str, line2: str) -> bool:
         return False
     if line1[0] != "1" or line2[0] != "2":
         return False
-    if _tle_checksum(line1) != int(line1[68]):
+    try:
+        if _tle_checksum(line1) != int(line1[68]):
+            return False
+        return _tle_checksum(line2) == int(line2[68])
+    except ValueError:
         return False
-    return _tle_checksum(line2) == int(line2[68])
 
 
 def _parse_epoch(line1: str) -> datetime:

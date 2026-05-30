@@ -8,7 +8,7 @@ const MAX_BATCH_SIZE = 200
 
 export function useBatchPositions(noradIds: number[], at?: string) {
   const uniqueIds = useMemo(
-    () => Array.from(new Set(noradIds)).slice(0, MAX_BATCH_SIZE),
+    () => Array.from(new Set(noradIds)).sort((a, b) => a - b).slice(0, MAX_BATCH_SIZE),
     [noradIds],
   )
 

@@ -25,6 +25,11 @@ class TestValidateTLE:
     def test_wrong_length(self):
         assert validate_tle("too short", ISS_TLE_LINE2) is False
 
+    def test_bad_checksum_char(self):
+        # Place a non-digit character (e.g., "A" or space) at the checksum position
+        bad_line1 = ISS_TLE_LINE1[:-1] + "A"
+        assert validate_tle(bad_line1, ISS_TLE_LINE2) is False
+
 
 class TestParseTLE:
     def test_parse_iss(self):

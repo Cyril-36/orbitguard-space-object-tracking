@@ -160,3 +160,30 @@ def test_skips_when_fewer_than_two_objects():
     stored = compute_and_store_conjunctions(engine=engine)
 
     assert stored == 0
+
+
+def test_worker_uses_default_60s_step_seconds(monkeypatch):
+    engine = _make_engine()
+    _seed_two_objects(engine)
+
+    captured_window = None
+
+    import worker.main
+
+    original_screen = worker.main.screen_pairwise
+
+    def spy_screen_pairwise(primary, secondaries, window, **kwargs):
+        nonlocal captured_window
+        captured_window = window
+        return original_screen(primary, secondaries, window, **kwargs)
+
+    monkeypatch.setattr(worker.main, "screen_pairwise", spy_screen_pairwise)
+
+    compute_and_store_conjunctions(
+        engine=engine,
+        window_hours=0.5,
+        reference_time=ISS_TLE_EPOCH + timedelta(hours=1),
+    )
+
+    assert captured_window is not None
+    assert captured_window.step_seconds == 60

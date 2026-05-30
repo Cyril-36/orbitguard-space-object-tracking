@@ -103,3 +103,27 @@ class TestScreenPairwise:
             threshold_km=10.0,
         )
         assert events == []
+
+    def test_decayed_secondary_skipped_successfully(self, iss_tle: TLERecord):
+        # Create a decayed secondary that raises PropagationValidityError (epoch too old)
+        decayed = dataclasses.replace(
+            iss_tle, norad_id=99002, name="DECAYED", epoch=iss_tle.epoch - timedelta(days=365)
+        )
+        # Create a valid clone that will trigger a conjunction
+        clone = dataclasses.replace(iss_tle, norad_id=99001, name="ISS CLONE")
+
+        window = PropagationWindow(
+            start=iss_tle.epoch,
+            end=iss_tle.epoch + timedelta(minutes=30),
+            step_seconds=60,
+        )
+        # Should skip decayed and successfully screen clone
+        events = screen_pairwise(
+            primary=iss_tle,
+            secondaries=[decayed, clone],
+            window=window,
+            threshold_km=10.0,
+        )
+
+        assert len(events) == 1
+        assert events[0].secondary_norad_id == 99001
