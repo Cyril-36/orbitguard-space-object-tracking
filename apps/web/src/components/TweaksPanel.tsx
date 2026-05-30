@@ -1,4 +1,4 @@
-/* OrbitGuard — TweaksPanel + useTweaks (ported from tweaks-panel.jsx) */
+/* OrbitGuard — TweaksPanel (ported from tweaks-panel.jsx) */
 import { useState, useCallback, useRef, useEffect } from 'react';
 import React from 'react';
 
@@ -25,21 +25,6 @@ const TWEAKS_STYLE = `
   .twk-sect:first-child{padding-top:0}
 `;
 
-type TweakValues = Record<string, unknown>;
-
-export function useTweaks<T extends TweakValues>(defaults: T): [T, (keyOrEdits: keyof T | Partial<T>, val?: unknown) => void] {
-  const [values, setValues] = useState<T>(defaults);
-  const setTweak = useCallback((keyOrEdits: keyof T | Partial<T>, val?: unknown) => {
-    const edits = (typeof keyOrEdits === 'object' && keyOrEdits !== null)
-      ? keyOrEdits as Partial<T>
-      : { [keyOrEdits]: val } as Partial<T>;
-    setValues((prev) => ({ ...prev, ...edits }));
-    window.parent.postMessage({ type: '__edit_mode_set_keys', edits }, '*');
-    window.dispatchEvent(new CustomEvent('tweakchange', { detail: edits }));
-  }, []);
-  return [values, setTweak];
-}
-
 interface TweaksPanelProps {
   title?: string;
   children?: React.ReactNode;
@@ -47,6 +32,7 @@ interface TweaksPanelProps {
 
 export function TweaksPanel({ title = 'Tweaks', children }: TweaksPanelProps) {
   const [open, setOpen] = useState(false);
+  const [panelOffset, setPanelOffset] = useState({ x: 16, y: 16 });
   const dragRef = useRef<HTMLDivElement>(null);
   const offsetRef = useRef({ x: 16, y: 16 });
   const PAD = 16;
@@ -57,10 +43,12 @@ export function TweaksPanel({ title = 'Tweaks', children }: TweaksPanelProps) {
     const w = panel.offsetWidth, h = panel.offsetHeight;
     const maxRight = Math.max(PAD, window.innerWidth - w - PAD);
     const maxBottom = Math.max(PAD, window.innerHeight - h - PAD);
-    offsetRef.current = {
+    const nextOffset = {
       x: Math.min(maxRight, Math.max(PAD, offsetRef.current.x)),
       y: Math.min(maxBottom, Math.max(PAD, offsetRef.current.y)),
     };
+    offsetRef.current = nextOffset;
+    setPanelOffset(nextOffset);
     panel.style.right = offsetRef.current.x + 'px';
     panel.style.bottom = offsetRef.current.y + 'px';
   }, []);
@@ -122,7 +110,7 @@ export function TweaksPanel({ title = 'Tweaks', children }: TweaksPanelProps) {
       <div
         ref={dragRef}
         className="twk-panel"
-        style={{ right: offsetRef.current.x, bottom: offsetRef.current.y }}
+        style={{ right: panelOffset.x, bottom: panelOffset.y }}
       >
         <div className="twk-hd" onMouseDown={onDragStart}>
           <b>{title}</b>

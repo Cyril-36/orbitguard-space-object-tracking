@@ -1,12 +1,12 @@
 /* OrbitGuard — App shell, router, global search, toasts */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { OG, riskColor } from './lib/mockData';
-import type { SpaceObject, Conjunction } from './lib/mockData';
+import type { SpaceObject, Conjunction, OGData } from './lib/mockData';
 import { Icon } from './components/Icon';
 import { RiskChip } from './components/primitives';
 import { Toasts } from './components/Toasts';
 import type { Toast } from './components/Toasts';
-import { TweaksPanel, TweakSection, useTweaks } from './components/TweaksPanel';
+import { TweaksPanel, TweakSection } from './components/TweaksPanel';
 import { ThemePicker } from './components/ThemePicker';
 import { Dashboard } from './screens/Dashboard';
 import { SatelliteCatalog } from './screens/SatelliteCatalog';
@@ -16,6 +16,8 @@ import { ConjunctionDetail } from './screens/ConjunctionDetail';
 import { Settings } from './screens/Settings';
 import { GlobeScreen } from './screens/GlobeScreen';
 import { BootLoader } from './components/BootLoader';
+import { useOrbitGuardData } from './hooks/useOrbitGuardData';
+import { useTweaks } from './hooks/useTweaks';
 
 // ---------- Types ----------
 
@@ -61,9 +63,10 @@ const NAV: NavItem[] = [
 
 interface GlobalSearchProps {
   onPick: NavFn;
+  data: OGData;
 }
 
-function GlobalSearch({ onPick }: GlobalSearchProps) {
+function GlobalSearch({ onPick, data }: GlobalSearchProps) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -77,7 +80,7 @@ function GlobalSearch({ onPick }: GlobalSearchProps) {
   }, []);
 
   const results = q
-    ? OG.objects.filter(o =>
+    ? data.objects.filter(o =>
         o.name.toLowerCase().includes(q.toLowerCase()) || String(o.norad).includes(q)
       ).slice(0, 7)
     : [];
@@ -111,7 +114,7 @@ function GlobalSearch({ onPick }: GlobalSearchProps) {
                 <Icon name="satellite" size={14} style={{ color: 'var(--tx-2)' }} />
                 <span style={{ flex: 1, color: 'var(--tx-0)', fontSize: 12.5 }}>{o.name}</span>
                 <span className="mono faint" style={{ fontSize: 11 }}>{o.norad}</span>
-                <RiskChip level={OG.riskLevel(o.risk)} />
+                <RiskChip level={data.riskLevel(o.risk)} />
               </button>
             ))
           )}
@@ -124,17 +127,20 @@ function GlobalSearch({ onPick }: GlobalSearchProps) {
 // ---------- App ----------
 
 export default function App() {
-  const f = OG.fmt;
+  const liveData = useOrbitGuardData();
+  const data = liveData.data;
+  const f = data.fmt;
   const [screen, setScreen] = useState<Screen>('dashboard');
   const [param, setParam] = useState<NavParam>(null);
-  const [focusConj, setFocusConj] = useState<Conjunction | null>(null);
+  const [focusConj, setFocusConj] = useState<Conjunction | SpaceObject | null>(null);
   const [booting, setBooting] = useState(true);
   const [tw, setTweak] = useTweaks(TWEAK_DEFAULTS);
   const theme = tw.theme as string;
   const setTheme = (v: string) => setTweak('theme', v);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [alerts, setAlerts] = useState(OG.counts.criticalConj);
+  const [alertBumps, setAlertBumps] = useState(0);
   const tid = useRef(1);
+  const alerts = data.counts.criticalConj + alertBumps;
 
   useEffect(() => {
     document.body.dataset.theme = theme;
@@ -157,14 +163,15 @@ export default function App() {
 
   const nav: NavFn = useCallback((s, p, extra) => {
     setScreen(s);
-    if (s === 'globe') setFocusConj((extra ?? p ?? null) as Conjunction | null);
+    if (s === 'globe') setFocusConj((extra ?? p ?? null) as Conjunction | SpaceObject | null);
     else setParam(p ?? null);
     document.querySelector('.main')?.scrollTo(0, 0);
   }, []);
 
   const runScreening = useCallback(() => {
     const id = tid.current++;
-    setToasts(ts => [...ts, { id, title: 'Screening job queued', body: 'Propagating 30,142 objects · SGP4', icon: 'radar', progress: 4, autoClose: false }]);
+    const tracked = data.counts.tracked || data.objects.length;
+    setToasts(ts => [...ts, { id, title: 'Screening job queued', body: `Propagating ${tracked.toLocaleString()} objects · SGP4`, icon: 'radar', progress: 4, autoClose: false }]);
     let p = 4;
     const iv = setInterval(() => {
       p += 8 + Math.random() * 14;
@@ -173,33 +180,34 @@ export default function App() {
         setToasts(ts => ts.map(t => t.id === id ? { ...t, progress: 100 } : t));
         setTimeout(() => {
           dismiss(id);
-          pushToast({ title: 'Screening complete', body: '64 conjunctions · 9 critical · 71 high', icon: 'check', color: 'var(--ok)' });
+          pushToast({ title: 'Screening complete', body: `${data.counts.activeConj} conjunctions · ${data.counts.criticalConj} critical · ${data.counts.highConj} high`, icon: 'check', color: 'var(--ok)' });
         }, 500);
       } else {
         setToasts(ts => ts.map(t => t.id === id
-          ? { ...t, progress: Math.min(99, p), body: `Propagating ${Math.round(p / 100 * 30142).toLocaleString()} / 30,142 objects` }
+          ? { ...t, progress: Math.min(99, p), body: `Propagating ${Math.round(p / 100 * tracked).toLocaleString()} / ${tracked.toLocaleString()} objects` }
           : t
         ));
       }
     }, 420);
-  }, [dismiss, pushToast]);
+  }, [data.counts.activeConj, data.counts.criticalConj, data.counts.highConj, data.counts.tracked, data.objects.length, dismiss, pushToast]);
 
   // simulate periodic real-time alert
   useEffect(() => {
+    if (data.conjunctions.length === 0) return;
     const iv = setInterval(() => {
-      const c = OG.conjunctions[Math.floor(Math.random() * 8)];
+      const c = data.conjunctions[Math.floor(Math.random() * Math.min(8, data.conjunctions.length))];
       pushToast({
         title: 'New high-risk conjunction',
         body: `${c.primary.name} × ${c.secondary.name} · score ${c.score.toFixed(2)}`,
         icon: 'alert',
         color: riskColor(c.level),
       });
-      setAlerts(a => a + 1);
+      setAlertBumps(a => a + 1);
     }, 26000);
     return () => clearInterval(iv);
-  }, [pushToast]);
+  }, [data.conjunctions, pushToast]);
 
-  const sw = OG.spaceWeather;
+  const sw = data.spaceWeather;
   const isGlobe = screen === 'globe';
 
   const activeNav = ({
@@ -210,12 +218,12 @@ export default function App() {
   } as Record<Screen, string>)[screen];
 
   let view: React.ReactNode;
-  if (screen === 'dashboard')       view = <Dashboard nav={nav} onRunScreening={runScreening} />;
-  else if (screen === 'globe')      view = <GlobeScreen nav={nav} focusConj={focusConj} />;
-  else if (screen === 'satellites') view = <SatelliteCatalog nav={nav} />;
-  else if (screen === 'satellite')  view = <SatelliteDetail obj={(param as SpaceObject) ?? OG.objects[0]} nav={nav} />;
-  else if (screen === 'conjunctions') view = <ConjunctionsList nav={nav} onRunScreening={runScreening} />;
-  else if (screen === 'conjunction')  view = <ConjunctionDetail conj={(param as Conjunction) ?? null} nav={nav} />;
+  if (screen === 'dashboard')       view = <Dashboard data={data} nav={nav} onRunScreening={runScreening} />;
+  else if (screen === 'globe')      view = <GlobeScreen data={data} nav={nav} focusConj={focusConj} />;
+  else if (screen === 'satellites') view = <SatelliteCatalog data={data} nav={nav} />;
+  else if (screen === 'satellite')  view = <SatelliteDetail data={data} obj={(param as SpaceObject) ?? data.objects[0] ?? OG.objects[0]} nav={nav} />;
+  else if (screen === 'conjunctions') view = <ConjunctionsList data={data} nav={nav} onRunScreening={runScreening} />;
+  else if (screen === 'conjunction')  view = <ConjunctionDetail data={data} conj={(param as Conjunction) ?? null} nav={nav} />;
   else if (screen === 'settings')   view = <Settings theme={theme} setTheme={setTheme} />;
 
   return (
@@ -232,8 +240,13 @@ export default function App() {
 
       {/* Header */}
       <header className="head">
-        <GlobalSearch onPick={nav} />
+        <GlobalSearch data={data} onPick={nav} />
         <div className="head-spacer" />
+        <div className="head-chip" title={liveData.source === 'api' ? 'Live API data' : 'Mock fallback data'}>
+          <Icon name={liveData.source === 'api' ? 'database' : 'wifi'} size={14} style={{ color: liveData.source === 'api' ? 'var(--ok)' : 'var(--risk-medium)' }} />
+          <span className="lbl">{liveData.source === 'api' ? 'Live API' : 'Mock fallback'}</span>
+          {liveData.isFetching && <span className="mono faint">sync</span>}
+        </div>
         <div className="head-chip" title="Space weather — geomagnetic activity">
           <Icon name="sun" size={14} style={{ color: sw.kp >= 5 ? 'var(--risk-medium)' : 'var(--accent)' }} />
           <span className="lbl">Kp</span>
@@ -263,7 +276,7 @@ export default function App() {
             <span>{n.label}</span>
             {n.badge === 'crit' && (
               <span className="badge-count" style={{ color: 'var(--risk-critical)' }}>
-                {OG.counts.criticalConj}
+                {data.counts.criticalConj}
               </span>
             )}
           </button>
@@ -277,9 +290,9 @@ export default function App() {
           <div className="eyebrow" style={{ marginBottom: 8 }}>System status</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5, color: 'var(--tx-1)' }}>
-              <span className="pulse-dot" /> Catalog synced
+              <span className="pulse-dot" /> {liveData.source === 'api' ? 'Catalog synced' : 'Demo fallback'}
             </div>
-            <div className="mono faint" style={{ fontSize: 10 }}>4 feeds · 1 degraded</div>
+            <div className="mono faint" style={{ fontSize: 10 }}>{liveData.source === 'api' ? 'API online' : 'API unreachable or empty'}</div>
           </div>
         </div>
       </nav>

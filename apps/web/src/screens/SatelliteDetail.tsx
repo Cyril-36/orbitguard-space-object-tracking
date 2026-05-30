@@ -1,21 +1,23 @@
 /* OrbitGuard — Satellite detail */
 import { OG, riskColor } from '../lib/mockData';
-import type { SpaceObject } from '../lib/mockData';
+import type { OGData, SpaceObject } from '../lib/mockData';
 import { Btn, Panel, EmptyState, RiskChip, TypeTag } from '../components/primitives';
 import { Icon } from '../components/Icon';
 import { Donut, Spark } from '../components/charts';
 import type { NavFn } from '../App';
 
 interface SatelliteDetailProps {
+  data?: OGData;
   obj: SpaceObject;
   nav: NavFn;
 }
 
-export function SatelliteDetail({ obj, nav }: SatelliteDetailProps) {
-  const f = OG.fmt;
-  const lvl = OG.riskLevel(obj.risk);
+export function SatelliteDetail({ data, obj, nav }: SatelliteDetailProps) {
+  const O = data ?? OG;
+  const f = O.fmt;
+  const lvl = O.riskLevel(obj.risk);
   const altHist = Array.from({ length: 24 }, (_, i) => obj.alt + Math.sin(i / 3) * 4 + (i * 0.1));
-  const relatedConj = OG.conjunctions.filter(c => c.primary.id === obj.id || c.secondary.id === obj.id).slice(0, 4);
+  const relatedConj = O.conjunctions.filter(c => c.primary.id === obj.id || c.secondary.id === obj.id).slice(0, 4);
 
   const stateVectorRows: [string, string][] = [
     ['Latitude', obj.lat.toFixed(3) + '°'],

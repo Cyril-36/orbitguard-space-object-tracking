@@ -1,26 +1,49 @@
 /* OrbitGuard — Satellites catalog */
 import React, { useState, useMemo } from 'react';
 import { OG } from '../lib/mockData';
-import type { SpaceObject } from '../lib/mockData';
+import type { OGData, SpaceObject } from '../lib/mockData';
 import { Btn, Panel, EmptyState, RiskChip, TypeTag, CountryTag } from '../components/primitives';
 import { Icon } from '../components/Icon';
 import type { NavFn } from '../App';
 
 interface SatelliteCatalogProps {
+  data?: OGData;
   nav: NavFn;
 }
 
-export function SatelliteCatalog({ nav }: SatelliteCatalogProps) {
-  const f = OG.fmt;
+type CatalogSort = { k: keyof SpaceObject; dir: 1 | -1 };
+
+interface SortHeaderProps {
+  column: keyof SpaceObject;
+  children: React.ReactNode;
+  num?: boolean;
+  sort: CatalogSort;
+  onSort: (column: keyof SpaceObject) => void;
+}
+
+function SortHeader({ column, children, num, sort, onSort }: SortHeaderProps) {
+  return (
+    <th className={'sortable' + (num ? ' num' : '')} onClick={() => onSort(column)}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexDirection: num ? 'row-reverse' : 'row' }}>
+        {children}
+        {sort.k === column && <Icon name={sort.dir === 1 ? 'arrowU' : 'arrowD'} size={11} />}
+      </span>
+    </th>
+  );
+}
+
+export function SatelliteCatalog({ data, nav }: SatelliteCatalogProps) {
+  const O = data ?? OG;
+  const f = O.fmt;
   const [q, setQ] = useState('');
   const [orbit, setOrbit] = useState('ALL');
   const [type, setType] = useState('ALL');
-  const [sort, setSort] = useState<{ k: keyof SpaceObject; dir: 1 | -1 }>({ k: 'risk', dir: -1 });
+  const [sort, setSort] = useState<CatalogSort>({ k: 'risk', dir: -1 });
   const [page, setPage] = useState(0);
   const PER = 12;
 
   const filtered = useMemo(() => {
-    let r = OG.objects.filter(o =>
+    let r = O.objects.filter(o =>
       (orbit === 'ALL' || o.orbit === orbit) &&
       (type === 'ALL' || o.type === type) &&
       (!q || o.name.toLowerCase().includes(q.toLowerCase()) || String(o.norad).includes(q))
@@ -31,7 +54,7 @@ export function SatelliteCatalog({ nav }: SatelliteCatalogProps) {
       return (av > bv ? 1 : av < bv ? -1 : 0) * sort.dir;
     });
     return r;
-  }, [q, orbit, type, sort]);
+  }, [O.objects, q, orbit, type, sort]);
 
   const pages = Math.ceil(filtered.length / PER);
   const rows = filtered.slice(page * PER, page * PER + PER);
@@ -39,15 +62,6 @@ export function SatelliteCatalog({ nav }: SatelliteCatalogProps) {
     setSort(s => ({ k, dir: s.k === k ? (s.dir === 1 ? -1 : 1) : -1 }));
     setPage(0);
   };
-
-  const SortH = ({ k, children, num }: { k: keyof SpaceObject; children: React.ReactNode; num?: boolean }) => (
-    <th className={'sortable' + (num ? ' num' : '')} onClick={() => setSortK(k)}>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexDirection: num ? 'row-reverse' : 'row' }}>
-        {children}
-        {sort.k === k && <Icon name={sort.dir === 1 ? 'arrowU' : 'arrowD'} size={11} />}
-      </span>
-    </th>
-  );
 
   return (
     <div className="page">
@@ -57,7 +71,7 @@ export function SatelliteCatalog({ nav }: SatelliteCatalogProps) {
           <h1>Space Objects</h1>
         </div>
         <span className="sub" style={{ marginLeft: 4, marginBottom: 3 }}>
-          {f.int(OG.counts.tracked)} tracked · {f.int(filtered.length)} matching
+          {f.int(O.counts.tracked)} tracked · {f.int(filtered.length)} matching
         </span>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           <Btn sm variant="ghost" icon="download">Export</Btn>
@@ -96,14 +110,14 @@ export function SatelliteCatalog({ nav }: SatelliteCatalogProps) {
             <table className="tbl">
               <thead>
                 <tr>
-                  <SortH k="name">Object</SortH>
-                  <SortH k="norad">NORAD</SortH>
+                  <SortHeader column="name" sort={sort} onSort={setSortK}>Object</SortHeader>
+                  <SortHeader column="norad" sort={sort} onSort={setSortK}>NORAD</SortHeader>
                   <th>Type</th>
-                  <SortH k="orbit">Orbit</SortH>
+                  <SortHeader column="orbit" sort={sort} onSort={setSortK}>Orbit</SortHeader>
                   <th>Country</th>
-                  <SortH k="alt" num>Alt (km)</SortH>
-                  <SortH k="vel" num>Vel (km/s)</SortH>
-                  <SortH k="risk" num>Risk</SortH>
+                  <SortHeader column="alt" sort={sort} onSort={setSortK} num>Alt (km)</SortHeader>
+                  <SortHeader column="vel" sort={sort} onSort={setSortK} num>Vel (km/s)</SortHeader>
+                  <SortHeader column="risk" sort={sort} onSort={setSortK} num>Risk</SortHeader>
                 </tr>
               </thead>
               <tbody>
@@ -119,7 +133,7 @@ export function SatelliteCatalog({ nav }: SatelliteCatalogProps) {
                     <td><CountryTag c={o.country} /></td>
                     <td className="num mono">{o.alt.toFixed(0)}</td>
                     <td className="num mono">{o.vel.toFixed(2)}</td>
-                    <td className="num"><RiskChip level={OG.riskLevel(o.risk)} score={o.risk} showScore /></td>
+                    <td className="num"><RiskChip level={O.riskLevel(o.risk)} score={o.risk} showScore /></td>
                   </tr>
                 ))}
               </tbody>

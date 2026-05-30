@@ -4,7 +4,7 @@
 
 import { useRef, useEffect } from 'react';
 import { OG } from '../lib/mockData';
-import type { SpaceObject } from '../lib/mockData';
+import type { OGData, SpaceObject } from '../lib/mockData';
 
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -35,15 +35,15 @@ interface Vec3 {
 }
 
 // ---- build the orbital display pool from the catalog ----
-function buildPool(): OrbitalEntry[] {
+function buildPool(data: OGData): OrbitalEntry[] {
   const seen = new Set<number>();
   const pool: SpaceObject[] = [];
   const add = (o: SpaceObject | null | undefined) => {
     if (o && !seen.has(o.id)) { seen.add(o.id); pool.push(o); }
   };
   // ensure conjunction participants are present + highlightable
-  OG.conjunctions.slice(0, 20).forEach(c => { add(c.primary); add(c.secondary); });
-  OG.objects.forEach(add);
+  data.conjunctions.slice(0, 20).forEach(c => { add(c.primary); add(c.secondary); });
+  data.objects.forEach(add);
   return pool.slice(0, 300).map(o => {
     const altDisp = 1.08 + 0.86 * (1 - Math.exp(-o.alt / 9000));
     return {
@@ -81,6 +81,7 @@ function sphereDots(n: number): DotPoint[] {
 }
 
 export interface GlobeProps {
+  data?: OGData;
   playing: boolean;
   speed: number;
   showDebris: boolean;
@@ -95,6 +96,7 @@ export interface GlobeProps {
 }
 
 export function Globe(props: GlobeProps) {
+  const data = props.data ?? OG;
   const cvs = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const stateRef = useRef<GlobeProps>(props);
@@ -107,8 +109,9 @@ export function Globe(props: GlobeProps) {
 
   // latest props in a ref so the raf loop reads fresh values
   useEffect(() => { stateRef.current = props; });
+  useEffect(() => { poolRef.current = buildPool(data); }, [data]);
 
-  if (!poolRef.current) poolRef.current = buildPool();
+  if (!poolRef.current) poolRef.current = buildPool(data);
   if (!dotsRef.current) dotsRef.current = sphereDots(1500);
 
   useEffect(() => {
@@ -229,7 +232,7 @@ export function Globe(props: GlobeProps) {
         const maxN = st.maxObjects || 140;
         const showDebris = st.showDebris !== false;
         const trails = st.showTrails !== false;
-        const classes = st.orbitClasses || { LEO: true, MEO: true, GEO: true, HEO: true, SSO: true };
+        const classes = st.orbitClasses || { LEO: true, MEO: true, GEO: true, HEO: true, SSO: true, UNKNOWN: true };
         const selId = st.selected;
         const highlightIds = st.highlightIds || [];
 
@@ -255,11 +258,11 @@ export function Globe(props: GlobeProps) {
 
         for (let i = 0; i < pool.length && shown < maxN; i++) {
           const o = pool[i];
-          if (!classes[o.orbit]) continue;
-          if (!showDebris && (o.type === 'Debris' || o.type === 'Unknown')) continue;
+          const hi = highlightIds.includes(o.ref.id);
+          if (!hi && !classes[o.orbit]) continue;
+          if (!hi && !showDebris && (o.type === 'Debris' || o.type === 'Unknown')) continue;
           shown++;
           const ph = o.phase + tRef.current * o.speed * 0.6;
-          const hi = highlightIds.includes(o.ref.id);
           const sel = selId === o.ref.id;
 
           // orbit ring (only for selected/highlight or sparse to avoid clutter)
@@ -320,7 +323,7 @@ export function Globe(props: GlobeProps) {
         hitRef.current = hits;
         if (st.onCount && shown !== lastCount) { lastCount = shown; st.onCount(shown); }
 
-      } catch (_e) { /* keep loop alive */ }
+      } catch { /* keep loop alive */ }
       rafRef.current = requestAnimationFrame(frame);
     }
     frame(performance.now()); // immediate synchronous first paint

@@ -9,7 +9,7 @@ export interface Theme {
   accent: string;
 }
 
-export const THEMES: Theme[] = [
+const THEMES: Theme[] = [
   { id: 'dark',   name: 'Mission Dark', mode: 'Dark · default', base: '#0d111a', panel: '#171c27', accent: '#5cc8e6' },
   { id: 'aurora', name: 'Aurora',       mode: 'Dark · teal',    base: '#0b1513', panel: '#152120', accent: '#3fd6a9' },
   { id: 'nebula', name: 'Nebula',       mode: 'Dark · violet',  base: '#11101e', panel: '#1b1a2b', accent: '#a98bf2' },

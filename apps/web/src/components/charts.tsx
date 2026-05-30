@@ -73,14 +73,13 @@ interface DonutProps {
 export function Donut({ segments, size = 132, thickness = 16, center }: DonutProps) {
   const r = (size - thickness) / 2, c = size / 2, circ = 2 * Math.PI * r;
   const total = segments.reduce((s, x) => s + x.value, 0) || 1;
-  let acc = 0;
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
       <circle cx={c} cy={c} r={r} fill="none" stroke="var(--bg-inset)" strokeWidth={thickness} />
       {segments.map((s, i) => {
         const frac = s.value / total, off = circ * (1 - frac);
-        const rot = (acc / total) * 360 - 90;
-        acc += s.value;
+        const prior = segments.slice(0, i).reduce((sum, segment) => sum + segment.value, 0);
+        const rot = (prior / total) * 360 - 90;
         return (
           <circle
             key={i} cx={c} cy={c} r={r} fill="none"

@@ -225,7 +225,7 @@ export function buildOrbitGuardData(input: BuildOrbitGuardDataInput): OGData {
     return object
   }
 
-  const hasConjunctionResponse = input.conjunctions !== null
+  const hasApiConjunctions = input.conjunctions !== null && input.conjunctions.items.length > 0
   const apiConjunctions = (input.conjunctions?.items ?? [])
     .map(row => conjunctionFromApi(
       row,
@@ -233,7 +233,7 @@ export function buildOrbitGuardData(input: BuildOrbitGuardDataInput): OGData {
       getParticipant(row.secondary_norad_id, row.secondary_name),
     ))
     .sort((left, right) => right.score - left.score)
-  const displayedConjunctions = hasConjunctionResponse ? apiConjunctions : OG.conjunctions
+  const displayedConjunctions = hasApiConjunctions ? apiConjunctions : OG.conjunctions
 
   const counts = countsFrom(input.satelliteSummary, objects, displayedConjunctions)
   const total = counts.tracked || objects.length
@@ -247,7 +247,7 @@ export function buildOrbitGuardData(input: BuildOrbitGuardDataInput): OGData {
     counts,
     riskDist: riskDistFrom(objects, total),
     orbitBreakdown: orbitBreakdownFrom(input.satelliteSummary, objects),
-    conjTrend: conjTrendFrom(displayedConjunctions, !hasConjunctionResponse),
+    conjTrend: conjTrendFrom(displayedConjunctions, !hasApiConjunctions),
     riskLevel,
   }
 }

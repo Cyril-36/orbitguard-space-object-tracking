@@ -1,20 +1,26 @@
 /* OrbitGuard — Dashboard / Mission Overview */
 import { OG, riskColor } from '../lib/mockData';
+import type { OGData } from '../lib/mockData';
 import { Btn, Panel, Seg, Stat } from '../components/primitives';
 import { AreaTrend, Donut, HBars, KpBars } from '../components/charts';
 import { RiskChip } from '../components/primitives';
 import type { NavFn } from '../App';
 
 interface DashboardProps {
+  data?: OGData;
   nav: NavFn;
   onRunScreening: () => void;
 }
 
-export function Dashboard({ nav, onRunScreening }: DashboardProps) {
-  const f = OG.fmt;
-  const top = OG.conjunctions.slice(0, 6);
-  const riskSegs = OG.riskDist.map(d => ({ value: d.count, color: riskColor(d.level), level: d.level }));
-  const sw = OG.spaceWeather;
+export function Dashboard({ data, nav, onRunScreening }: DashboardProps) {
+  const O = data ?? OG;
+  const f = O.fmt;
+  const top = O.conjunctions.slice(0, 6);
+  const riskSegs = O.riskDist.map(d => ({ value: d.count, color: riskColor(d.level), level: d.level }));
+  const sw = O.spaceWeather;
+  const trendTotal = O.conjTrend.reduce((sum, point) => sum + point.total, 0);
+  const trendHigh = O.conjTrend.reduce((sum, point) => sum + point.high, 0);
+  const trendCritical = O.conjTrend.reduce((sum, point) => sum + point.critical, 0);
 
   return (
     <div className="page">
@@ -33,11 +39,11 @@ export function Dashboard({ nav, onRunScreening }: DashboardProps) {
 
       {/* Stat row */}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(5,1fr)', marginBottom: 14 }}>
-        <Stat icon="database" label="Tracked objects" value={f.int(OG.counts.tracked)} delta="+182 / 24h" deltaDir="up" />
-        <Stat icon="target" label="Active conjunctions" value={OG.counts.activeConj} accent delta="screening live" />
-        <Stat icon="alert" label="Critical / High" value={`${OG.counts.criticalConj} / ${OG.counts.highConj}`} delta="+3 / 24h" deltaDir="up" />
-        <Stat icon="satellite" label="Active payloads" value={f.int(OG.counts.payloads)} />
-        <Stat icon="zap" label="Debris objects" value={f.int(OG.counts.debris)} delta="+96 / 24h" deltaDir="up" />
+        <Stat icon="database" label="Tracked objects" value={f.int(O.counts.tracked)} delta="+182 / 24h" deltaDir="up" />
+        <Stat icon="target" label="Active conjunctions" value={O.counts.activeConj} accent delta="screening live" />
+        <Stat icon="alert" label="Critical / High" value={`${O.counts.criticalConj} / ${O.counts.highConj}`} delta="+3 / 24h" deltaDir="up" />
+        <Stat icon="satellite" label="Active payloads" value={f.int(O.counts.payloads)} />
+        <Stat icon="zap" label="Debris objects" value={f.int(O.counts.debris)} delta="+96 / 24h" deltaDir="up" />
       </div>
 
       <div className="grid" style={{ gridTemplateColumns: '1.6fr 1fr', alignItems: 'start' }}>
@@ -52,12 +58,12 @@ export function Dashboard({ nav, onRunScreening }: DashboardProps) {
               />
             }>
             <div style={{ display: 'flex', gap: 24, marginBottom: 10 }}>
-              <div><div className="stat-val mono" style={{ fontSize: 22 }}>1,284</div><div className="eyebrow">total · 30d</div></div>
-              <div><div className="stat-val mono" style={{ fontSize: 22, color: 'var(--risk-high)' }}>71</div><div className="eyebrow">high</div></div>
-              <div><div className="stat-val mono" style={{ fontSize: 22, color: 'var(--risk-critical)' }}>9</div><div className="eyebrow">critical</div></div>
+              <div><div className="stat-val mono" style={{ fontSize: 22 }}>{f.int(trendTotal)}</div><div className="eyebrow">total · 30d</div></div>
+              <div><div className="stat-val mono" style={{ fontSize: 22, color: 'var(--risk-high)' }}>{f.int(trendHigh)}</div><div className="eyebrow">high</div></div>
+              <div><div className="stat-val mono" style={{ fontSize: 22, color: 'var(--risk-critical)' }}>{f.int(trendCritical)}</div><div className="eyebrow">critical</div></div>
             </div>
             <AreaTrend
-              data={OG.conjTrend as unknown as Record<string, number>[]}
+              data={O.conjTrend as unknown as Record<string, number>[]}
               height={150}
               keys={[
                 { k: 'total', color: 'var(--accent)' },
@@ -75,10 +81,10 @@ export function Dashboard({ nav, onRunScreening }: DashboardProps) {
               <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
                 <Donut
                   segments={riskSegs}
-                  center={{ top: f.int(OG.counts.tracked).split(',')[0] + 'k', bottom: 'OBJECTS' }}
+                  center={{ top: f.int(O.counts.tracked).split(',')[0] + 'k', bottom: 'OBJECTS' }}
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
-                  {OG.riskDist.slice().reverse().map(d => (
+                  {O.riskDist.slice().reverse().map(d => (
                     <div key={d.level} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span className="legend-swatch" style={{ background: riskColor(d.level), borderRadius: 2 }} />
                       <span style={{ fontSize: 11.5, color: 'var(--tx-1)', flex: 1 }}>{d.level}</span>
@@ -90,7 +96,7 @@ export function Dashboard({ nav, onRunScreening }: DashboardProps) {
             </Panel>
 
             <Panel title="Orbit regimes" eyebrow="By population">
-              <HBars data={OG.orbitBreakdown.map(d => ({ label: d.orbit, value: d.count, display: f.int(d.count) }))} />
+              <HBars data={O.orbitBreakdown.map(d => ({ label: d.orbit, value: d.count, display: f.int(d.count) }))} />
             </Panel>
           </div>
         </div>

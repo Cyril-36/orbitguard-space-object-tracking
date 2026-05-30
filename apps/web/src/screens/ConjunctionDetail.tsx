@@ -1,22 +1,25 @@
 /* OrbitGuard — Conjunction detail (explainability + sensitivity) */
 import { OG, riskColor } from '../lib/mockData';
-import type { Conjunction } from '../lib/mockData';
+import type { Conjunction, OGData } from '../lib/mockData';
 import { Btn, Panel, RiskChip, TypeTag } from '../components/primitives';
 import { Icon } from '../components/Icon';
 import { Donut, Histogram, FactorBars } from '../components/charts';
 import type { NavFn } from '../App';
 
 interface ConjunctionDetailProps {
+  data?: OGData;
   conj: Conjunction | null;
   nav: NavFn;
 }
 
-export function ConjunctionDetail({ conj, nav }: ConjunctionDetailProps) {
-  const f = OG.fmt;
-  const c = conj ?? OG.conjunctions[0];
-  const factors = OG.factorsFor(c);
-  const sens = OG.sensitivity(c);
+export function ConjunctionDetail({ data, conj, nav }: ConjunctionDetailProps) {
+  const O = data ?? OG;
+  const f = O.fmt;
+  const c = conj ?? O.conjunctions[0] ?? OG.conjunctions[0];
+  const factors = O.factorsFor(c);
+  const sens = O.sensitivity(c);
   const p50 = c.score, p05 = Math.max(0, c.score - 0.11), p95 = Math.min(1, c.score + 0.09);
+  const skewness = (0.3 + (((c.score * 997) % 1) * 0.2)).toFixed(2);
 
   const encounterRows: [string, string][] = [
     ['Time of closest approach', f.time(c.tca)],
@@ -137,7 +140,7 @@ export function ConjunctionDetail({ conj, nav }: ConjunctionDetailProps) {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10, marginTop: 12 }}>
               {([
                 ['Std deviation', (0.04 + c.score * 0.02).toFixed(3)],
-                ['Skewness', (0.3 + Math.random() * 0.2).toFixed(2)],
+                ['Skewness', skewness],
                 ['Stability', c.score > 0.6 ? 'High' : 'Moderate'],
               ] as [string, string][]).map(([k, v]) => (
                 <div key={k} style={{ background: 'var(--bg-inset)', borderRadius: 6, padding: '8px 10px' }}>

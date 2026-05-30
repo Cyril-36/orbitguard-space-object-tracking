@@ -1,36 +1,45 @@
 /* OrbitGuard — Conjunctions list */
 import { useState, useEffect } from 'react';
 import { OG, riskColor } from '../lib/mockData';
+import type { OGData } from '../lib/mockData';
 import { Btn, Panel, EmptyState, Loading, Seg, RiskChip } from '../components/primitives';
 import { Icon } from '../components/Icon';
 import type { NavFn } from '../App';
 
 interface ConjunctionsListProps {
+  data?: OGData;
   nav: NavFn;
   onRunScreening: () => void;
 }
 
-export function ConjunctionsList({ nav, onRunScreening }: ConjunctionsListProps) {
-  const f = OG.fmt;
+export function ConjunctionsList({ data, nav, onRunScreening }: ConjunctionsListProps) {
+  const O = data ?? OG;
+  const f = O.fmt;
   const [loading, setLoading] = useState(true);
   const [level, setLevel] = useState('ALL');
   const [orbit, setOrbit] = useState('ALL');
   const [win, setWin] = useState('72');
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     const t = setTimeout(() => setLoading(false), 650);
     return () => clearTimeout(t);
   }, []);
 
-  const all = OG.conjunctions.filter(c =>
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const all = O.conjunctions.filter(c =>
     (level === 'ALL' || c.level === level) &&
     (orbit === 'ALL' || c.orbit === orbit) &&
-    (c.tca - Date.now()) / 3600000 <= +win
+    (c.tca - now) / 3600000 <= +win
   );
 
   const summary = (['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const).map(l => ({
     l,
-    n: OG.conjunctions.filter(c => c.level === l).length,
+    n: O.conjunctions.filter(c => c.level === l).length,
   }));
 
   return (
@@ -70,7 +79,7 @@ export function ConjunctionsList({ nav, onRunScreening }: ConjunctionsListProps)
           <div className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
             <span className="eyebrow">Orbit</span>
             <select className="selectx" value={orbit} onChange={e => setOrbit(e.target.value)}>
-              {['ALL', 'LEO', 'MEO', 'GEO', 'HEO', 'SSO'].map(o => <option key={o}>{o}</option>)}
+              {['ALL', 'LEO', 'MEO', 'GEO', 'HEO', 'SSO', 'UNKNOWN'].map(o => <option key={o}>{o}</option>)}
             </select>
           </div>
           <div className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginLeft: 'auto' }}>

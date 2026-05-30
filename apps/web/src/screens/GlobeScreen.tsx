@@ -1,20 +1,21 @@
 /* OrbitGuard — Globe screen (full-bleed hero + overlay panels) */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { OG, riskColor } from '../lib/mockData';
-import type { SpaceObject, Conjunction } from '../lib/mockData';
+import type { SpaceObject, Conjunction, OGData } from '../lib/mockData';
 import { Icon } from '../components/Icon';
 import { Toggle, Seg, Btn } from '../components/primitives';
 import { Globe } from '../components/Globe';
 import type { NavFn } from '../App';
 
 interface GlobeScreenProps {
+  data?: OGData;
   nav: NavFn;
-  focusConj?: Conjunction | null;
+  focusConj?: Conjunction | SpaceObject | null;
 }
 
-export function GlobeScreen({ nav, focusConj }: GlobeScreenProps) {
-  const O = OG, f = O.fmt;
-  const [classes, setClasses] = useState<Record<string, boolean>>({ LEO: true, MEO: true, GEO: true, HEO: true, SSO: true });
+export function GlobeScreen({ data, nav, focusConj }: GlobeScreenProps) {
+  const O = data ?? OG, f = O.fmt;
+  const [classes, setClasses] = useState<Record<string, boolean>>({ LEO: true, MEO: true, GEO: true, HEO: true, SSO: true, UNKNOWN: true });
   const [debris, setDebris] = useState(true);
   const [trails, setTrails] = useState(true);
   const [orbits, setOrbits] = useState(false);
@@ -24,13 +25,21 @@ export function GlobeScreen({ nav, focusConj }: GlobeScreenProps) {
   const [selected, setSelected] = useState<SpaceObject | null>(null);
   const [tpos, setTpos] = useState(62);
   const [count, setCount] = useState(0);
+  const [clockNow, setClockNow] = useState(() => Date.now());
 
-  const highlightIds = focusConj
+  const highlightIds = focusConj && 'primary' in focusConj
     ? [focusConj.primary.id, focusConj.secondary.id]
+    : focusConj
+      ? [focusConj.id]
     : O.conjunctions.slice(0, 4).flatMap(c => [c.primary.id]);
   const toggleClass = (k: string) => setClasses(c => ({ ...c, [k]: !c[k] }));
 
-  const clockBase = Date.now() + (tpos - 50) * 36 * 60000;
+  useEffect(() => {
+    const t = setInterval(() => setClockNow(Date.now()), 15_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const clockBase = clockNow + (tpos - 50) * 36 * 60000;
 
   const SPEED_OPTIONS: { v: string; label: string }[] = [
     { v: '1', label: '1×' },
@@ -48,6 +57,7 @@ export function GlobeScreen({ nav, focusConj }: GlobeScreenProps) {
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
       <Globe
+        data={O}
         playing={playing}
         speed={speed}
         showDebris={debris}
