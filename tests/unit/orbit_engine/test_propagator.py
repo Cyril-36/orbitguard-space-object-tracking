@@ -106,3 +106,26 @@ class TestPropagateBatch:
         at = datetime(2024, 1, 1, 12, 0, 0, tzinfo=UTC)
         results = propagate_batch([], at)
         assert results == []
+
+
+def test_make_position_result():
+    from orbit_engine.propagator import _make_position_result
+
+    ts = datetime(2026, 5, 30, 12, 0, 0, tzinfo=UTC)
+    result = _make_position_result(
+        norad_id=12345,
+        timestamp=ts,
+        teme_pos=(1000.0, 2000.0, 3000.0),
+        teme_vel=(1.0, 2.0, 3.0),
+        bstar=0.0001,
+    )
+    assert isinstance(result, PositionResult)
+    assert result.norad_id == 12345
+    assert result.timestamp == ts
+    assert result.teme_position_km == (1000.0, 2000.0, 3000.0)
+    assert result.teme_velocity_km_s == (1.0, 2.0, 3.0)
+    assert result.bstar == 0.0001
+    assert result.itrs_position_km is not None
+    assert result.latitude_deg is not None
+    assert result.longitude_deg is not None
+    assert result.altitude_km is not None

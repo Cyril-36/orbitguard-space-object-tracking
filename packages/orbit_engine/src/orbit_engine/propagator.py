@@ -70,6 +70,29 @@ def propagate_teme(
     return _propagate_sgp4(satrec, at)
 
 
+def _make_position_result(
+    norad_id: int,
+    timestamp: datetime,
+    teme_pos: tuple[float, float, float],
+    teme_vel: tuple[float, float, float],
+    bstar: float,
+) -> PositionResult:
+    """Helper to construct a PositionResult with coordinate transforms."""
+    itrs_pos = teme_to_itrs(teme_pos, timestamp)
+    lat, lon, alt = itrs_to_lla(itrs_pos)
+    return PositionResult(
+        norad_id=norad_id,
+        timestamp=timestamp,
+        teme_position_km=teme_pos,
+        teme_velocity_km_s=teme_vel,
+        itrs_position_km=itrs_pos,
+        latitude_deg=lat,
+        longitude_deg=lon,
+        altitude_km=alt,
+        bstar=bstar,
+    )
+
+
 def propagate_single(
     tle: TLERecord,
     at: datetime,
@@ -95,18 +118,11 @@ def propagate_single(
     satrec = _tle_to_satrec(tle)
     teme_pos, teme_vel = _propagate_sgp4(satrec, at)
 
-    itrs_pos = teme_to_itrs(teme_pos, at)
-    lat, lon, alt = itrs_to_lla(itrs_pos)
-
-    return PositionResult(
+    return _make_position_result(
         norad_id=tle.norad_id,
         timestamp=at,
-        teme_position_km=teme_pos,
-        teme_velocity_km_s=teme_vel,
-        itrs_position_km=itrs_pos,
-        latitude_deg=lat,
-        longitude_deg=lon,
-        altitude_km=alt,
+        teme_pos=teme_pos,
+        teme_vel=teme_vel,
         bstar=tle.bstar,
     )
 
@@ -134,19 +150,13 @@ def propagate_window(
             )
 
         teme_pos, teme_vel = _propagate_sgp4(satrec, current)
-        itrs_pos = teme_to_itrs(teme_pos, current)
-        lat, lon, alt = itrs_to_lla(itrs_pos)
 
         results.append(
-            PositionResult(
+            _make_position_result(
                 norad_id=tle.norad_id,
                 timestamp=current,
-                teme_position_km=teme_pos,
-                teme_velocity_km_s=teme_vel,
-                itrs_position_km=itrs_pos,
-                latitude_deg=lat,
-                longitude_deg=lon,
-                altitude_km=alt,
+                teme_pos=teme_pos,
+                teme_vel=teme_vel,
                 bstar=tle.bstar,
             )
         )
