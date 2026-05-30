@@ -59,6 +59,7 @@ export function useOrbitGuardData(): OrbitGuardDataState {
   })
 
   const positionIds = (satellites.data?.items ?? [])
+    .filter(satellite => satellite.latest_tle_epoch)
     .slice(0, POSITION_SAMPLE_SIZE)
     .map(satellite => satellite.norad_id)
 

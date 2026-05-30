@@ -21,6 +21,8 @@ export function Dashboard({ data, nav, onRunScreening }: DashboardProps) {
   const trendTotal = O.conjTrend.reduce((sum, point) => sum + point.total, 0);
   const trendHigh = O.conjTrend.reduce((sum, point) => sum + point.high, 0);
   const trendCritical = O.conjTrend.reduce((sum, point) => sum + point.critical, 0);
+  const catalogCenter =
+    O.counts.tracked >= 1000 ? f.int(O.counts.tracked).split(',')[0] + 'k' : f.int(O.counts.tracked);
 
   return (
     <div className="page">
@@ -81,7 +83,7 @@ export function Dashboard({ data, nav, onRunScreening }: DashboardProps) {
               <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
                 <Donut
                   segments={riskSegs}
-                  center={{ top: f.int(O.counts.tracked).split(',')[0] + 'k', bottom: 'OBJECTS' }}
+                  center={{ top: catalogCenter, bottom: 'OBJECTS' }}
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
                   {O.riskDist.slice().reverse().map(d => (

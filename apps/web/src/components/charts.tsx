@@ -15,8 +15,10 @@ interface AreaTrendProps {
 
 export function AreaTrend({ data, keys, height = 150 }: AreaTrendProps) {
   const w = 560, h = height, pad = { l: 4, r: 4, t: 10, b: 4 };
-  const max = Math.max(...data.map(d => d[keys[0].k] ?? 0)) * 1.1;
-  const x = (i: number) => pad.l + (i / (data.length - 1)) * (w - pad.l - pad.r);
+  const rawMax = Math.max(0, ...data.map(d => d[keys[0].k] ?? 0));
+  const max = rawMax > 0 ? rawMax * 1.1 : 1;
+  const x = (i: number) =>
+    pad.l + (data.length <= 1 ? 0 : (i / (data.length - 1)) * (w - pad.l - pad.r));
   const y = (v: number) => pad.t + (1 - v / max) * (h - pad.t - pad.b);
   const line = (k: string) =>
     data.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(d[k] ?? 0).toFixed(1)}`).join(' ');
